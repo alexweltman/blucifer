@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><title>BLUECIFER • DEN Proving Ground</title>
+<!doctype html><meta charset=utf-8><title>BLUCIFER • DEN Proving Ground</title>
 <style>*{margin:0}body{background:#090d19;display:grid;place-items:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,177.7778dvh);cursor:none;touch-action:none}</style>
 <canvas width="1440" height="810"></canvas>
 <script>
@@ -396,7 +396,7 @@ function coffin(){
  rect(0,-84,294,66,'#606378');rect(0,-84,294,5,'#c0c3c6')
  for(let j of [9,36,260,279])rect(j,-75,7,54,'#48485e')
  rect(51,-71,202,43,ink);rect(54,-68,196,37,'#af8252');rect(57,-65,190,31,'#513a37')
- c.font='bold 22px Georgia';c.fillStyle='#ffe1a1';c.textAlign='center';c.fillText('Bluecifer',152,-44)
+ c.font='bold 22px Georgia';c.fillStyle='#ffe1a1';c.textAlign='center';c.fillText('Blucifer',152,-44)
  path('M-114 -104L-74 -139H133L167 -104V-88H-114Z','#787e94',ink,4)
  path('M-110 -106L-72 -136H132L163 -106Z','#b1b6be')
  path('M-77 -113L-58 -130H121L139 -113Z','#828a9b')
@@ -1234,7 +1234,7 @@ function startTest(i){
 function testMenu(){
  rect(0,0,1440,810,'#060918da')
  rect(238,90,964,630,'#11182e');rect(238,90,964,4,gold)
- label('BLUECIFER   //   PLAYTEST',292,154,19,gold)
+ label('BLUCIFER   //   PLAYTEST',292,154,19,gold)
  label('Choose a checkpoint',292,207,36)
  checkpoints.forEach((title,i)=>{
   let a=292+436*(i%2),b=246+62*Math.floor(i/2)
@@ -1443,7 +1443,7 @@ for(let p of fx)rect(p.x,p.y,4,4,p.f)
 })
 
 rect(0,0,1440,115,grad(0,115,'#101225fa','#10122500'))
-at(34,50,()=>{c.transform(1,0,-.18,1,0,0);c.font='900 39px Arial';c.fillStyle=white;c.textAlign='left';c.fillText('BLUECIFER',0,0)})
+at(34,50,()=>{c.transform(1,0,-.18,1,0,0);c.font='900 39px Arial';c.fillStyle=white;c.textAlign='left';c.fillText('BLUCIFER',0,0)})
 for(let j=0;j<10;j++)rect(31+j*22,62,19,9,j<hp/10?red:ink)
 label('DEN  //  WEAPONS RANGE',720,38,19,white,'center')
 label((live?'LIVE FIRE':'PRACTICE')+'   •   KILLS '+String(score).padStart(2,'0'),720,66,17,live?red:gold,'center')
