@@ -10,4 +10,4 @@ Progress saves at fixed checkpoints in browser storage. Enter continues a saved 
 
 Level 2, The Facility, begins at the Underground checkpoint. At the shrine, press E to heed the prayers of the Faithful. The shrine restores full health. Each enemy you defeat adds its starting HP to the Eye of Abaddon meter. Aim and press G at 2,000 charge. Beam kills do not recharge it. Use H for instant charge during playtests.
 
-Press E near a weapon to replace the active gun when both slots are full. Walk over matching ammunition to collect it. Punch marked supply cases to release health packs. Use E at doors and scanners.
+Press E near a weapon to replace the active gun when both slots are full. Walk over matching ammunition to collect it. Punch marked supply cases to release health packs. After praying, press E at the right wall of the shrine to open the grate. Hold S and move right to enter. Keep moving to crawl through the shaft. Walk through cleared Facility passages. Press E to scan your hand at the surgical wing and to board the A Line.
