@@ -3554,7 +3554,9 @@ function underground(hud=true){
 }
 
 const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before escalator','Escalator fight','Tram platform','Tram ride','Emergency stop','Track walk','Underground','Firing range','Shield guard','Track ambush','Shrine of Blucifer','Eye of Abaddon','Ventilation shaft','Restricted access','Medical wing','Containment breach','Subject 49','Luggage inspection','A Line station','Conveyor belt','Baggage claim']
-let testing=false,selection=0,testTrack=null
+// Sandbox first, then campaign order. Saves and retries use stable IDs.
+const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22]
+let testing=false,selection=1,testTrack=null
 function startTest(i,retry=false){
  if(!retry){entryState=null;testTrack=null;testing=false;playtest=true;home=confirmNew=false;noticeEnd=0}
  testing=false;paused=false;lifting=0;route='';upstairs=false;scene='tunnel';cleared=false
@@ -3593,7 +3595,8 @@ function testMenu(){
  rect(238,90,964,630,'#11182e');rect(238,90,964,4,gold)
  label('BLUCIFER   //   PLAYTEST',292,154,19,gold)
  label('Choose a checkpoint',292,207,36);label('Campaign saves disabled',1140,154,17,white,'right')
- checkpoints.forEach((title,i)=>{
+ testOrder.forEach((id,i)=>{
+  const title=checkpoints[id]
   let a=292+292*(i%3),b=216+49*Math.floor(i/3)
   rect(a,b,279,46,i===selection?gold:'#232e48')
   label(String(i+1).padStart(2,'0'),a+18,b+33,17,i===selection?ink:'#95add2')
@@ -3604,7 +3607,7 @@ function testMenu(){
 function checkpointAt(){
  let a=mouse.x-292,b=mouse.y-216
  if(a<0||b<0||a>=876||b>=441||a%292>=279||b%49>=46)return -1
- const i=Math.floor(a/292)+3*Math.floor(b/49);return i<checkpoints.length?i:-1
+ const i=Math.floor(a/292)+3*Math.floor(b/49);return i<testOrder.length?i:-1
 }
 function testKey(e){
  if((localBuild&&e.code==='Backquote')||e.code==='KeyC'||(testing&&e.code==='Escape')){
@@ -3613,8 +3616,8 @@ function testKey(e){
  if(!testing)return false
  e.preventDefault()
  let delta={ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3}[e.code]
- if(delta)selection=(selection+delta+checkpoints.length)%checkpoints.length
- if(e.code==='Enter'||e.code==='NumpadEnter')startTest(selection)
+ if(delta)selection=(selection+delta+testOrder.length)%testOrder.length
+ if(e.code==='Enter'||e.code==='NumpadEnter')startTest(testOrder[selection])
  return true
 }
 
@@ -3802,7 +3805,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
 function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.left)*1440/b.width;mouse.y=(e.clientY-b.top)*810/b.height}
 onmousemove=e=>{pointer(e);if(!testing&&!localBuild&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
-canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(i);return}
+canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(testOrder[i]);return}
 if(prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else fire=true}}
 onmouseup=()=>fire=false
 let lastWheel=-Infinity,wheelDirection=0
