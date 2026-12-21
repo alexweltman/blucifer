@@ -63,6 +63,12 @@ function sound(type,strength=1){
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
  osc.connect(g);g.connect(audio.destination);src.start(t);src.stop(t+dur)}
  function hiss(f,d,v,t=0){play(f,230,d,v,t,'noise')}
+ if(type==='tramAlarm'){
+  const f=strength<1?340:540
+  play(f,f,.38,.105*strength,0,'triangle')
+  play(f*1.33,f*1.33,.38,.09*strength,.32,'triangle')
+  return
+ }
  if(type===5||type===6){play(type===5?1250:730,88,.22,.125,0,'triangle');hiss(5000,.16,.15);return}
  if(typeof type=='number'){let d=[.31,.22,.57,.46,.69][type];hiss(type==4?1800:9200,d,.46);play(185,39,d,.28);hiss(1800,d+.14,.25,.024)}
  if(type==='crawl'){hiss(740,.23,.105);hiss(410,.14,.065,.07);return}
@@ -197,7 +203,9 @@ function strike(dt){
  }
 }
 let blessing=false,prayer=false,charge=0,ray=null
+let tramWalk=0,alarmWait=0
 function reset(unarmed=false){
+ tramWalk=0
  blessing=prayer=false;charge=0;ray=null
 punchTime=hitStop=0;
 release();pickupUntil=0;grenades=5;throwCD=0;blast=[];x=310;y=floor;cam=v=vy=walk=slot=cd=reload=hurt=score=jump=flash=0;ground=true;duck=false;hp=100;bag=unarmed?[]:[0];ammo=[90,120,36,40,8,0,0];mag=guns.map(g=>g[1]);shots=[];fx=[]
@@ -220,6 +228,7 @@ dot(38,4,3,ink);path('M21 5L41 11',null,ink,2)
 function hero(){
 if(lowPassage())return crawlPose()
 let [dir,a]=aim(),i=bag[slot],blue='#197ad6',light='#56c6ff',dark='#153b91'
+if(route==='stop'&&tramWalk){dir=1;a=.3}
 if(ray){dir=ray.dir;a=.72-ray.lean}
 if(punchTime){dir=punchDir;a=duck?.24:.55}
 if(throwCD>0){dir=throwDir;a=duck?.17:.39}
@@ -734,8 +743,28 @@ function atrium(){
  for(let [i,b] of boxes.entries())if(b>cam-130&&b<cam+1440)terminalCoverArt(b,i)
  concourseEnd();signOut()
 }
+const departurePA=typeof Audio==='function'?new Audio('den-departure.wav'):null
+const tramBrake=12.95,tramStop=14.3
+const arrivalPA=typeof Audio==='function'?new Audio('den-arrival.wav'):null
+const arrivalEnd=9.4,doorsReady=arrivalEnd+1.1
+let activePA=null
+function syncTramAudio(){
+ const next=paused||testing||home?null:
+  route==='station'&&elapsed<arrivalEnd?arrivalPA:
+  route==='ride'&&elapsed<12.3?departurePA:null
+ if(activePA!==next){
+  if(activePA)activePA.pause()
+  activePA=next
+  if(next&&!next.error){
+   next.volume=.72;next.muted=muted;next.currentTime=elapsed
+   next.play().catch(()=>{})
+  }
+ }
+ if(activePA)activePA.muted=muted
+}
 let route='',elapsed=0,rideSave,rolling=0
 function travel(part,retry=false){
+ tramWalk=0;alarmWait=0
  route=part;elapsed=rolling=0;upstairs=cleared=false;release();paused=false
  boxes.length=0;loot=[];targets=[];shots=[];fx=[];hitStop=punchTime=throwCD=reload=flash=hurt=cd=pickupUntil=0
  x=120;y=642;cam=v=vy=0;ground=true
@@ -745,14 +774,29 @@ function travel(part,retry=false){
   x=landing;y=642;stairsPhase=(time*150)%30
   targets=[1450,2330,3210].map((start,j)=>({start,x:start,y:upStep(start)-108,h:57,max:57,guard:true,dir:-1,fall:0,stun:0,next:.82,flash:0,t:0,index:j}))
  }
- if(part==='station'){x=landing;v=150;sound('chime')}
- if(part==='ride'){x=450;sound('chime')}
+ if(part==='station'){x=landing;v=150}
+ if(part==='ride'||part==='stop')x=450
+ if(activePA){activePA.pause();activePA=null}
+ syncTramAudio()
  if(part==='tracks'){setTracks();x=460;sound('rack')}
  if(part==='below'){cathedralStart();sound('thunder')}
  reachCheckpoint(({station:6,ride:7,stop:8,tracks:9,below:10})[part])
 }
 function transitStep(dt){
  elapsed+=dt
+ if(route==='stop'||route==='tracks'&&x<1280){
+  alarmWait-=dt
+  if(alarmWait<=0){
+   sound('tramAlarm',route==='stop'?1:.36*clamp((1280-x)/820,0,1))
+   alarmWait=1.45
+  }
+ }
+ if(route==='stop'&&tramWalk){
+  tramWalk+=dt;walk+=dt*9;v=218
+  x=tramWalk<1.35?450+315*tramWalk/1.35:379+81*(tramWalk-1.35)/.55
+  if(tramWalk>=1.9){travel('tracks');return true}
+ }
+ if(route==='station'&&elapsed>=arrivalEnd&&elapsed-dt<arrivalEnd)sound('rack')
  if(route==='stairs'){
   let d=Math.min(rideDistance,elapsed*150)
   let previous=y
@@ -773,14 +817,15 @@ function transitStep(dt){
   if(elapsed>12&&targets.every(t=>t.h<=0)){travel('station');return true}
  }
  if(route==='ride'){
-  if(elapsed<6.5){
-   let speed=clamp(Math.min(elapsed-1,(6.5-elapsed)*.74),0,1)
+  if(elapsed>=5.85&&elapsed-dt<5.85)sound("rack")
+  if(elapsed<tramStop){
+   let speed=clamp(Math.min(elapsed-7.1,(tramStop-elapsed)*.74),0,1)
    rolling+=speed*dt*970
-   if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2)&&speed>0)sound('rail',speed)
+   if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2)&&speed>0)sound('rail',speed*(elapsed<12.3?.27:1))
   }
-  if(elapsed>=5.15&&elapsed-dt<5.15)sound('brake')
-  if(elapsed>=6.5&&elapsed-dt<6.5)sound('rack')
-  if(elapsed>7.15)travel('stop')
+  if(elapsed>=tramBrake&&elapsed-dt<tramBrake)sound('brake')
+  if(elapsed>=tramStop&&elapsed-dt<tramStop)sound('rack')
+  if(elapsed>tramStop+.65)travel('stop')
  }
 
  return false
@@ -913,7 +958,7 @@ const bayWidth=618,platformGap=450
 const doorCenters=[0,1,2].map(i=>640+i*(bayWidth+platformGap))
 const platformWidth=doorCenters[2]+512
 function canBoard(){
- return route==='station'&&ground&&Math.abs(x-landing-doorCenters[2])<123
+ return route==='station'&&elapsed>=doorsReady&&ground&&Math.abs(x-landing-doorCenters[2])<123
 }
 function destinationLED(){
  rect(-228,169,456,51,'#59606b')
@@ -945,32 +990,75 @@ function carEntrance(){
  path('M-114 628L-71 573H71L114 628Z','#c3b79f')
  rect(-129,625,258,5,gold)
 }
-function screenBay(open){
+function screenBay(j){
+ const t=route==='station'?elapsed:0
+ const open=j===2?clamp((t-arrivalEnd)/.9,0,1):0
+ const slide=155*open*open*(3-2*open)
+ // One moving car seen through all three sets of platform windows.
+ const offset=doorCenters[2]-doorCenters[j]-3500*(1-clamp(t/arrivalEnd,0,1))**2
+ function throughGlass(u,v,w,h){
+  c.save();c.beginPath();c.rect(u,v,w,h);c.clip()
+  at(offset,0,()=>{
+   rect(-3320,285,3600,350,'#ede4d3')
+   rect(-3320,316,3580,205,ink)
+   for(let k=0;k<3;k++){
+    const center=-k*(bayWidth+platformGap)
+    for(let n of [-3,-2,-1,1]){
+     const left=center+n*219-76
+     rect(left,334,152,166,'#72849b');rect(left,340,152,8,'#fff0ca')
+     rect(left+22,349,5,156,'#c6caca')
+    }
+    rect(center-150,300,300,248,'#d1cbbe')
+    for(let d of [-1,1]){
+     rect(center+d*71-51,330,102,173,'#4e6074')
+     rect(center+d*71-51,342,102,9,'#ffebbe')
+    }
+    rect(center-3,300,6,240,ink)
+   }
+   rect(239,354,30,65,white)
+  })
+  c.restore()
+ }
+
  rect(-309,250,618,392,'#343441')
  rect(-302,257,604,18,'#595966')
  rect(-299,275,598,7,'#1b1a28')
- if(open)carEntrance()
+ if(open){
+  carEntrance()
+  const gap=152*clamp((t-arrivalEnd-.2)/.9,0,1)
+  clipArea(-151,151,()=>{
+   for(let d of [-1,1]){
+    const u=d*(76+gap)-76
+    rect(u,286,152,345,ink);rect(u+3,290,146,337,'#d1cbbe')
+    rect(u+25,330,102,173,'#4e6074');rect(u+25,342,102,9,'#ffebbe')
+   }
+  })
+ }
+ if(!open)for(let d of [-1,1])throughGlass(d*65-52,325,104,185)
+ for(let d of [-1,1])throughGlass(d*211-36,344,72,158)
  for(let d of [-1,1])at(0,0,()=>{
   c.scale(d,1)
   brushed(269,280,33,362)
   rect(156,284,111,357,grad(284,641,'#746f71','#a7a8ad','#686b75'))
-  rect(175,344,72,158,'#242536')
-  path('M178 348H243L188 498H178Z','#43495b')
+  rect(175,344,72,158,'#12132644')
+  path('M178 348H243L188 498H178Z','#91aac544')
   rect(175,437,72,4,'#cc4745')
   rect(158,592,109,3,'#535560')
-  if(!open){
-   rect(2,282,151,358,grad(282,640,'#737681','#c1c2c4','#858792'))
+  clipArea(0,155,()=>at(slide,0,()=>{
+   const steel=grad(282,640,'#737681','#c1c2c4','#858792')
+   rect(2,282,151,43,steel);rect(2,510,151,130,steel)
+   rect(2,325,24,185,steel);rect(130,325,23,185,steel)
    rect(7,288,5,344,'#d0ced0')
-   rect(22,321,112,193,'#555866');rect(26,325,104,185,'#1c2231')
-   path('M28 327H104L44 507H28ZM111 327H126L65 507H51Z','#404961')
+   rect(26,325,104,185,'#1c223155')
+   path('M28 327H104L44 507H28ZM111 327H126L65 507H51Z','#a6b5cf55')
    rect(26,436,104,5,'#ce494c')
    rect(4,594,147,3,'#636474')
    path('M16 558L33 546V570Z','#404354')
-  }
+  }))
   rect(150,284,6,358,ink)
  })
  rect(-303,637,606,5,'#181a29')
- rect(-53,264,106,6,open?cyan:'#e65451')
+ rect(-53,264,106,6,j===2&&t>=doorsReady?cyan:'#e65451')
  destinationLED()
 }
 // Cache the stone chips and carpet weave once. Keep decoration independent of gameplay randomness.
@@ -1050,7 +1138,7 @@ function station(){
  rect(0,119,w,12,'#252538');rect(0,131,w,119,grad(131,250,'#91929d','#e1ded5'))
  rect(0,245,w,8,'#403e49')
  rect(0,598,w,44,'#494859')
- for(let j=0;j<3;j++)at(doorCenters[j],0,()=>screenBay(j===2))
+ for(let j=0;j<3;j++)at(doorCenters[j],0,()=>screenBay(j))
  for(let u of [255,w-128]){
   brushed(u-47,131,94,511)
   rect(u-47,602,94,40,'#54505a');rect(u-47,603,94,4,'#838086')
@@ -1063,7 +1151,7 @@ function station(){
   for(let z=-140;z<=140;z+=14)rect(u+z,658,7,3,'#867260')
  }
  at(doorCenters[2],0,()=>{
-  path('M-114 650H114L184 738H-184Z',grad(650,738,'#ffdd9766','#ffdd9700'))
+  if(route==='station'&&elapsed>arrivalEnd)path('M-114 650H114L184 738H-184Z',grad(650,738,'#ffdd9766','#ffdd9700'))
   if(canBoard())panel(0,82,242,'[E]  Board tram',gold)
  })
 }
@@ -1080,7 +1168,10 @@ function railWall(offset){
  for(let j=0;j<25;j++)rect(j*65-offset%65,610,33,124,'#363448')
  for(let j of [620,678]){rect(0,j,1440,17,ink);rect(0,j,1440,6,'#858390')}
 }
+function emergencyGlow(){return .5+.5*Math.cos(time*4.35)}
 function interior(){
+ const stopped=route==='stop',emergency=stopped||elapsed>=tramStop
+ const pulse=emergencyGlow()
  railWall(rolling)
  rect(0,0,1440,214,grad(0,214,'#3c3e52','#a6a5aa','#dad4c6'))
  rect(0,214,1440,18,ink);rect(0,512,1440,130,'#96949b')
@@ -1092,7 +1183,37 @@ function interior(){
  rect(0,175,1440,7,'#686477')
  rect(0,642,1440,168,grad(642,810,'#bdb8b0','#57566b'))
  for(let d of [0,1150]){rect(d,464,290,126,'#595974');rect(d,538,290,18,'#9a9ab7');rect(d,591,290,51,ink)}
- panel(765,89,533,elapsed>5.15?'EMERGENCY STOP':'NEXT   •   MAIN TERMINAL',elapsed>5.15?red:gold)
+ const close=clamp((elapsed-4.55)/1.3,0,1)
+ const gap=142*(stopped?clamp((elapsed-.12)/.88,0,1):1-close*close*(3-2*close))
+ rect(614,218,302,424,ink)
+ rect(623,228,284,412,'#b7bdcd')
+ rect(623,289,284,225,'#637488');rect(623,535,284,105,'#ddd5c7')
+ rect(623,619,284,10,gold)
+ if(stopped){
+  c.save();c.beginPath();c.rect(623,228,284,401);c.clip()
+  railWall(0);c.restore()
+  rect(623,629,284,13,'#858790');rect(623,629,284,4,gold)
+ }
+ clipArea(623,907,()=>{
+  for(const d of [-1,1]){
+   const u=765+d*(71+gap)-71
+   brushed(u,228,142,414);rect(u+12,268,118,227,ink)
+   rect(u+19,275,104,213,grad(275,488,'#445268','#172038'))
+   path('M'+(u+31)+' 448l60 -173h26l-73 213h-13Z','#ffffff19')
+   rect(u+(d<0?138:0),228,4,414,ink)
+  }
+ })
+ if(emergency){
+  rect(0,0,1440,738,'#0b081a99')
+  c.save();c.globalAlpha=.11+.21*pulse;rect(0,0,1440,738,'#e71122');c.restore()
+  for(let i=0;i<5;i++)at(47+i*315,136,()=>{
+   c.shadowColor=red;c.shadowBlur=16+32*pulse
+   rect(0,0,204,10,pulse>.5?'#ff7759':red)
+  })
+ }
+ const warning=stopped||elapsed>tramBrake
+ panel(765,89,533,warning?'EMERGENCY STOP':'NEXT   •   MAIN TERMINAL',warning?red:gold)
+ if(stopped&&elapsed>=1&&!tramWalk)panel(765,263,282,'E / Enter   Exit tram',gold)
 }
 const rally=2380,soloX=3740,regroup=4320,crossfire=5500
 let fragDrop=false
@@ -1184,7 +1305,12 @@ function trackSetup(){
 function wreck(){
  railWall(cam)
  at(-cam,0,()=>{
-  at(-320,650,()=>tramCar(route==='tracks'))
+  at(-320,650,()=>{
+   tramCar(true)
+   c.globalAlpha=.22+.4*emergencyGlow()
+   for(let a of [24,169,314,459])rect(a,-296,132,159,'#ef1836')
+   rect(620,-319,158,308,'#ef1836')
+  })
   at(1950,575,()=>{c.scale(-1,1);c.rotate(.079);tramCar(false,true)})
   for(let j=0;j<21;j++)at(811+j*44,630,()=>{
    c.scale(.6+j%4*.4,.45+j%5*.32)
@@ -1196,7 +1322,7 @@ function wreck(){
    dot(1020+Math.sin(j*2)*92*f,527+f*103,3*(1-f),gold)
   }
   if(route==='tracks'){trackSetup();eyeDoor()}
-  if(route==='stop')panel(700,144,680,'TRACK BLOCKED    •    [E] Exit to service walk',gold)
+
  })
 }
 const windup=.42,beamDuration=1
@@ -3132,8 +3258,11 @@ function below(){
 function routeArt(){
  if(route==='stairs')stairs()
  if(route==='station')platformView()
- if(route==='ride')interior()
- if(route==='tracks'||route==='stop')at(cam,0,wreck)
+ if(route==='ride'||route==='stop'&&tramWalk<1.35){
+  const shake=route==='ride'?Math.max(0,1-Math.abs(elapsed-tramStop)*3):0
+  at(0,shake*6*Math.sin(elapsed*91),interior)
+ }
+ if(route==='tracks'||route==='stop'&&tramWalk>=1.35)at(cam,0,wreck)
  if(route==='below')facilityArt()
 }
 function descent(){
@@ -3342,9 +3471,12 @@ function underground(hud=true){
  if(upstairs||route==='tracks'||route==='below')for(let p of supplies)if(Math.abs(cam+720-p.x)<830)supplyArt(p)
  if(route!=='stairs'||elapsed>=12)for(let t of targets)if(t.x>cam-200&&t.x<cam+1640){if(t.facility)labActor(t);else guard(t)}
  if(route==='below')drawFragments()
- if(route!=='stop'&&!(route==='below'&&exitTimer>0)){
+ if(!(route==='below'&&exitTimer>0)){
  c.beginPath();c.ellipse(x,ground?y+3:footing()+3,53,8,0,0,7);c.fillStyle='#090c1dbb';c.fill()
- drawHero()
+ if(tramWalk){
+  const scale=.78+.22*clamp(Math.abs(tramWalk-1.35)/.46,0,1)
+  at(x,y,()=>{c.scale(scale,scale);c.translate(-x,-y);drawHero()})
+ }else drawHero()
  if(bagZone()&&Math.abs(x-flaps)<850){
   const base=534+beltRise(x)-beltRise(flaps)
   at(flaps,base,()=>{
@@ -3415,7 +3547,9 @@ function underground(hud=true){
   label('At 2,000 HP, aim and press G to pierce foes for 200 damage each.',720,471,21,white,'center')
   label('ENTER  ▸',720,541,20,gold,'center')
  }
- if(paused){rect(0,0,1440,810,'#090e20bc');label('PAUSED  //  CLICK TO RESUME',720,410,34,white,'center')}
+ if(paused){rect(0,0,1440,810,'#090e20bc');label('PAUSED  //  CLICK TO RESUME',720,336,34,white,'center')
+ label('Arrow keys   Move / Jump / Duck       Enter   Interact       Right Shift   Grenade',720,416,20,white,'center')
+ label("Comma   Punch       Period   Swap       /   Reload       '   Eye of Abaddon",720,461,20,gold,'center')}
 
 }
 
@@ -3473,7 +3607,7 @@ function checkpointAt(){
  const i=Math.floor(a/292)+3*Math.floor(b/49);return i<checkpoints.length?i:-1
 }
 function testKey(e){
- if(e.code==='Backquote'||e.code==='KeyC'||(testing&&e.code==='Escape')){
+ if((localBuild&&e.code==='Backquote')||e.code==='KeyC'||(testing&&e.code==='Escape')){
   release();testing=!testing;return true
  }
  if(!testing)return false
@@ -3617,7 +3751,8 @@ if(e.metaKey||e.altKey){release();return}
 let k=e.code;if(e.repeat)return
 unlock()
 if(!localBuild&&home)e.preventDefault()
-if(campaignKey(k)||(localBuild&&testKey(e)))return
+if((testing||k==='KeyC'||localBuild&&k==='Backquote')&&testKey(e))return
+if(campaignKey(k))return
 if(!localBuild&&['KeyI','KeyN','KeyJ','KeyB','KeyH','KeyC','Backquote','KeyT','KeyU','KeyF'].includes(k))return
 if(k=='KeyM'){muted=!muted;return}
 if(k=='Space'||k.startsWith('Arrow'))e.preventDefault()
@@ -3638,7 +3773,9 @@ if(k=='Escape'||k=='KeyP'){release();paused=!paused;return}
 if(k=='KeyT'||k=='KeyU'){reset(k=='KeyU');paused=false}
 if(paused||hp<=0)return
 if(route==='ride')return
-if(route==='stop'){if(k==='KeyE')travel('tracks');return}
+const alternate={Enter:'KeyE',NumpadEnter:'KeyE',Slash:'KeyR',Period:'KeyQ',Quote:'KeyG',Comma:'Space'}[k]
+if(alternate){e.preventDefault();k=alternate}
+if(route==='stop'){if(k==='KeyE'&&elapsed>=1&&!tramWalk)tramWalk=.001;return}
 
 if(route==='below'&&exitTimer)return
 if(route==='below'&&k==='KeyE'){labInteract();return}
@@ -3646,7 +3783,7 @@ if(lowPassage()&&['KeyG','Space','ShiftLeft','ShiftRight','KeyW','ArrowUp'].incl
 if(route==='below'&&k==='KeyG'){fireEye();return}
 if(k==='KeyE'&&route==='tracks'&&ambush==='clear'&&ground&&Math.abs(x-doorX)<205){sound('rack');travel('below');return}
 if(k==='KeyE'&&canBoard()){travel('ride');return}
-keys[k]=true
+keys[e.code]=true
 if(ray&&['ShiftLeft','ShiftRight','Space','KeyR'].includes(k))return
 if(k=='ShiftLeft'||k=='ShiftRight')toss()
 if(k=='Space')punch()
@@ -3664,8 +3801,8 @@ onblur=()=>{release();paused=scene=='range'||scene=='tunnel'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
 function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.left)*1440/b.width;mouse.y=(e.clientY-b.top)*810/b.height}
-onmousemove=e=>{pointer(e);if(!localBuild&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
-canvas.onmousedown=e=>{unlock();pointer(e);if(!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(i);return}
+onmousemove=e=>{pointer(e);if(!testing&&!localBuild&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
+canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(i);return}
 if(prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else fire=true}}
 onmouseup=()=>fire=false
 let lastWheel=-Infinity,wheelDirection=0
@@ -3865,7 +4002,8 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 }
 let last=performance.now()
 function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;
-if(testing){draw();testMenu();requestAnimationFrame(frame);return}
+syncTramAudio()
+if(testing){canvas.style.cursor='default';draw();testMenu();requestAnimationFrame(frame);return}
 if(!localBuild)canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
 if(home){draw();if(localBuild)campaignOverlay();else titleMenu();requestAnimationFrame(frame);return}
 if(!paused)clock+=dt
