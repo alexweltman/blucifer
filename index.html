@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><title>BLUCIFER • DEN Proving Ground</title>
+<!doctype html><meta charset=utf-8><title>BLUCIFER - VENGEANCE</title>
 <style>*{margin:0}body{background:#090d19;display:grid;place-items:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,177.7778dvh);cursor:none;touch-action:none}</style>
 <canvas width="1440" height="810"></canvas>
 <script>
@@ -378,6 +378,7 @@ function statue(){
 function cinematic(){
  night()
  at(684,551,()=>{c.scale(1.29,1.17);c.translate(-684,-551);statue()})
+ if(home&&!localBuild)return
  if(scene=='oracle'){
  rect(0,590,1440,220,grad(590,810,'#090e2000','#080d1e'))
  rect(119,619,1202,146,'#090f24');rect(119,619,1202,3,'#bb8a60')
@@ -2354,7 +2355,7 @@ function roomUI(){
    label('LEVEL 2 COMPLETE',720,313,23,gold,'center')
    label('THE FACILITY',720,403,72,white,'center')
    label('Next stop   /   Union Station',720,468,26,cyan,'center')
-   label('C   Checkpoints',720,605,17,white,'center')
+   if(localBuild)label('C   Checkpoints',720,605,17,white,'center')
   }
  }
 }
@@ -3110,7 +3111,43 @@ function readSave(){
   return s
  }catch{return null}
 }
-let saved=readSave(),home=!!saved,confirmNew=false
+const localBuild=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+let saved=readSave(),home=!localBuild||!!saved,confirmNew=false,choice=saved?1:0
+function menuItems(){
+ return confirmNew?['Cancel','Start New Game']:saved?['New Game','Load Game']:['New Game']
+}
+function menuCenter(i){return menuItems().length===1?720:530+i*380}
+function menuAt(){
+ if(mouse.y<671||mouse.y>741)return -1
+ return menuItems().findIndex((_,i)=>Math.abs(mouse.x-menuCenter(i))<=172)
+}
+function selectGame(i){
+ if(i<0||i>=menuItems().length)return
+ if(confirmNew){
+  if(i===0){confirmNew=false;choice=1;return}
+ }else if(i===1){continueGame();return}
+ else if(saved){confirmNew=true;choice=0;return}
+ home=confirmNew=playtest=false;saved=null;noticeEnd=0
+ change('oracle')
+}
+function titleMenu(){
+ rect(0,434,1440,376,grad(434,754,'#070b1c00','#080d21f5','#080d21'))
+ at(720,540,()=>{
+  c.transform(1,0,-.15,1,0,0);c.font='900 106px Arial';c.textAlign='center'
+  c.lineWidth=12;c.strokeStyle='#070b1c';c.strokeText('BLUCIFER',0,0)
+  c.fillStyle=grad(-80,0,'#fff9e6','#b9e3ff','#5496e5');c.fillText('BLUCIFER',0,0)
+ })
+ label('V E N G E A N C E',720,591,32,red,'center')
+ for(let d of [-1,1])rect(720+d*249-59,578,118,3,red)
+ if(confirmNew)label('Replace your save when you reach the tomb?',720,641,22,white,'center')
+ menuItems().forEach((item,i)=>{
+  const u=menuCenter(i),focus=choice===i
+  rect(u-172,671,344,70,focus?gold:'#4e6581')
+  if(!focus)rect(u-169,674,338,64,'#111b30')
+  label(item,u,715,26,focus?ink:white,'center')
+ })
+ label(confirmNew?'Esc to cancel':saved?'←  →   Select     Enter   Confirm':'Enter to start',720,784,17,'#abbbcf','center')
+}
 function notifySave(message){
  notice=message;noticeEnd=performance.now()+2000
 }
@@ -3145,6 +3182,12 @@ function restoreCheckpoint(s,isTest){
 }
 function campaignKey(k){
  if(testing)return false
+ if(!localBuild&&home){
+  if(k==='Escape'&&confirmNew)selectGame(0)
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','Tab'].includes(k))choice=(choice+1)%menuItems().length
+  if(k==='Enter'||k==='NumpadEnter'||k==='Space')selectGame(choice)
+  return true
+ }
  if(k==='KeyL'){continueGame();return true}
  if(!home)return false
  if(k==='KeyC'||k==='Backquote')return false
@@ -3165,7 +3208,7 @@ function campaignOverlay(){
   label(confirmNew?'Start a new game?':'Continue  •  '+checkpoints[saved.id],720,664,33,white,'center')
   label(confirmNew?'Your current save will be replaced when you reach the tomb.':'Health '+saved.hp+' / 100     •     '+(saved.bag.length?saved.bag.map(i=>guns[i][0]).join('  +  '):'Unarmed'),720,710,20,white,'center')
   label(confirmNew?'ENTER  Confirm      ESC  Cancel':'ENTER  Continue      N  New game',720,766,22,gold,'center')
- }else if(paused||scene==='oracle'){
+ }else if((localBuild||saved)&&(paused||scene==='oracle')){
   label(playtest?'Playtest   •   L  Load campaign':'L  Last checkpoint',1400,90,17,white,'right')
  }
  if(performance.now()<noticeEnd){
@@ -3177,7 +3220,9 @@ onkeydown=e=>{
 if(e.metaKey||e.altKey){release();return}
 let k=e.code;if(e.repeat)return
 unlock()
-if(campaignKey(k)||testKey(e))return
+if(!localBuild&&home)e.preventDefault()
+if(campaignKey(k)||(localBuild&&testKey(e)))return
+if(!localBuild&&['KeyI','KeyN','KeyJ','KeyB','KeyH','KeyC','Backquote','KeyT','KeyU','KeyF'].includes(k))return
 if(k=='KeyM'){muted=!muted;return}
 if(k=='Space'||k.startsWith('Arrow'))e.preventDefault()
 if(prayer){if(k==='Enter'||k==='NumpadEnter'){prayer=paused=false;elapsed=5}return}
@@ -3223,8 +3268,8 @@ onblur=()=>{release();paused=scene=='range'||scene=='tunnel'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
 function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.left)*1440/b.width;mouse.y=(e.clientY-b.top)*810/b.height}
-onmousemove=e=>{pointer(e);if(testing&&checkpointAt()>=0)selection=checkpointAt()}
-canvas.onmousedown=e=>{unlock();pointer(e);if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(i);return}
+onmousemove=e=>{pointer(e);if(!localBuild&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
+canvas.onmousedown=e=>{unlock();pointer(e);if(!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(i);return}
 if(prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else fire=true}}
 onmouseup=()=>fire=false
 let lastWheel=-Infinity,wheelDirection=0
@@ -3414,7 +3459,8 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 let last=performance.now()
 function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;
 if(testing){draw();testMenu();requestAnimationFrame(frame);return}
-if(home){draw();campaignOverlay();requestAnimationFrame(frame);return}
+if(!localBuild)canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
+if(home){draw();if(localBuild)campaignOverlay();else titleMenu();requestAnimationFrame(frame);return}
 if(!paused)clock+=dt
 if(scene=='oracle'||scene=='bolt'){
  time+=dt
@@ -3427,7 +3473,7 @@ if(scene=='oracle'||scene=='bolt'){
 while(dt>0&&!paused&&hp>0){let n=Math.min(.004,dt);step(n);dt-=n}draw()
 
 campaignOverlay()
-if(scene==='oracle'||paused){rect(1192,24,218,36,'#0d1327dc');label('C   Checkpoints',1301,48,18,white,'center')}
+if(localBuild&&(scene==='oracle'||paused)){rect(1192,24,218,36,'#0d1327dc');label('C   Checkpoints',1301,48,18,white,'center')}
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script>
