@@ -74,6 +74,35 @@ function stopReloadFX(){
  if(reloadSource)reloadSource.stop()
  reloadSource=null
 }
+let shieldLoop
+const chargingFX=new Map()
+function fadeFX(effect){
+ effect.gain.gain.setTargetAtTime(0,audio.currentTime,.012)
+ effect.src.stop(audio.currentTime+.07)
+}
+function syncPowers(){
+ if(!audio||typeof combatAudio==='undefined')return
+ const active=!muted&&!paused&&!testing&&!home&&!prayer&&hp>0&&scene==='tunnel'&&route==='below'
+ if(active&&room>=8&&ward>0){
+  if(!shieldLoop)shieldLoop=sampleFX('wardHum',.28,'wardHum',true)
+ }else if(shieldLoop){fadeFX(shieldLoop);shieldLoop=null}
+
+ // Follow the caster's visible windup, including interrupted attacks and rage speed.
+ const charging=t=>active&&t.h>0&&t.alert&&t.next>0&&
+  (t.boss?t.wind&&t.attack===2:t.kind==='grey'&&t.next<=.84)
+ for(const [t,effect] of chargingFX){
+  if(!charging(t)||!targets.includes(t)){fadeFX(effect);chargingFX.delete(t)}
+ }
+ if(active&&room<8)for(const t of targets){
+  if(!charging(t)||chargingFX.has(t))continue
+  const name=t.boss?'subjectRise':'psiRise'
+  const effect=sampleFX(name,t.boss?.82:.49,name,false,t.boss?t.duration:.84,t.next)
+  if(effect)chargingFX.set(t,effect)
+ }
+}
+function psiImpact(s){
+ if(s.orb&&!s.spent)sound(s.big?'subjectHit':'psiHit',s.big?1.08:.72)
+}
 let machinery
 function syncMachinery(){
  if(!audio||typeof combatAudio==='undefined')return
@@ -89,14 +118,14 @@ function syncMachinery(){
   machinery.src.stop(audio.currentTime+.15)
   machinery=null
  }
- if(name&&combatAudio[name])sampleFX(name,.21,name,true)
+ if(name&&combatAudio[name])machinery=sampleFX(name,.21,name,true)
 }
-function sampleFX(type,strength,sample,loop=false){
+function sampleFX(type,strength,sample,loop=false,duration=0,remaining=duration){
  if(typeof combatAudio==='undefined')return false
  const name=typeof sample==='number'?weaponFX[sample]:sample==='step'?footSurface():sample==='thump'?'punch':sample
  const takes=combatAudio[name]
  if(!takes)return false
- const gap=name==='ricochet'?.105:name==='armor'?.065:type==='enemy'?.035:0
+ const gap=name==='spark'?.055:name==='ricochet'?.105:name==='armor'?.065:type==='enemy'?.035:0
  if(gap&&audio.currentTime-(fxTimes.get(name)??-1)<gap)return true
  fxTimes.set(name,audio.currentTime)
  const index=takeIndex.get(name)||0,key=name+index
@@ -119,12 +148,15 @@ function sampleFX(type,strength,sample,loop=false){
  src.playbackRate.value=loading?Math.max(.76,src.buffer.duration/guns[weaponFX.indexOf(name.slice(5))][5]):.96+.08*Math.random()
  gain.gain.value=strength*(type==='step'?.17:loading?.31:fxVolume[name]??.44)
  if(loop){
-  machinery={src,gain,name};src.loop=true
+  src.loop=true;src.playbackRate.value=1
   const volume=gain.gain.value;gain.gain.value=0
   gain.gain.setTargetAtTime(volume,audio.currentTime,.07)
  }
- src.connect(gain);gain.connect(fxBus);src.start()
- return true
+ if(duration)src.playbackRate.value=src.buffer.duration/duration
+ if(name==='eyeBeam'||name==='eyeRise')src.playbackRate.value=1
+ src.connect(gain);gain.connect(fxBus)
+ src.start(0,duration?src.buffer.duration*clamp(1-remaining/duration,0,.99):0)
+ return {src,gain,name}
 }
 function sound(type,strength=1,sample=type){
  if(!audio||muted)return
@@ -2076,7 +2108,7 @@ function giant(t,dt){
  if(t.next>0)return
  if(!t.wind){
   chooseAttack(t)
-  t.wind=true;t.duration=t.next=rage?.87:1.2;t.aim=x;t.lane=y-108;sound('enemy',.57,'snarl');return
+  t.wind=true;t.duration=t.next=rage?.87:1.2;t.aim=x;t.lane=y-108;if(t.attack!==2)sound('enemy',.57,'snarl');return
  }
  t.wind=false
  switch(t.attack){
@@ -3282,10 +3314,34 @@ function cityUI(){
  if(room===8&&!hallExit&&Math.abs(x-4930)<162&&ground)panel(720,98,370,'[E / ENTER]   Exit station',gold)
  if(room===8&&atHomePlate())panel(720,662,520,gateClear()?'[E / ENTER]   Enter Coors Field':'Take down the two agents',white)
 }
+function wardRadius(){return 112+ripple*56}
+function deflect(s,dt){
+ if(!ward||route!=='below'||room<8||!s.enemy||s.spent||s.wave)return false
+ // Sweep the entire step so fast sniper rounds cannot skip the rim.
+ const dx=s.x-x,dy=s.y-y+85,r=wardRadius()
+ const speed2=s.u*s.u+s.v*s.v,approach=dx*s.u+dy*s.v
+ const outside=dx*dx+dy*dy-r*r,disc=approach*approach-speed2*outside
+ if(!speed2||disc<0)return false
+ const hit=outside<=0?0:(-approach-Math.sqrt(disc))/speed2
+ if(hit<0||hit>dt)return false
+ const hx=dx+s.u*hit,hy=dy+s.v*hit,len=Math.hypot(hx,hy)
+ const nx=len?hx/len:-s.u/Math.sqrt(speed2),ny=len?hy/len:-s.v/Math.sqrt(speed2)
+ const normal=Math.min(0,s.u*nx+s.v*ny)
+ s.u-=2*normal*nx;s.v-=2*normal*ny
+ s.x=x+r*nx;s.y=y-85+r*ny
+ s.deflected=.46;ripple=.24
+ sound('spark')
+ for(let j=0;j<15;j++){
+  const a=Math.atan2(ny,nx)+(Math.random()-.5)*3.2,speed=160+Math.random()*480
+  fx.push({x:s.x,y:s.y,u:speed*Math.cos(a),v:speed*Math.sin(a),spark:true,
+   t:.07+.18*Math.random(),f:j%3===0?white:j%3===1?gold:'#ff641e'})
+ }
+ return true
+}
 function drawWard(){
  at(x,y-85,()=>{
   c.globalAlpha=ward<3?.6+.36*Math.sin(time*20):.94
-  const radius=112+ripple*56
+  const radius=wardRadius()
   dot(0,0,radius,'#ff70251c')
   c.shadowColor='#ff4212';c.shadowBlur=15
   c.beginPath();c.arc(0,0,radius,0,7);c.strokeStyle=ripple?white:'#ff8834';c.lineWidth=4;c.stroke()
@@ -4219,7 +4275,7 @@ function fireEye(){
  if(charge<capacity||!blessing||punchTime||throwCD||ray||(room===5&&rupture<2.95))return
  charge=0;flash=0
  ray={age:0,dir:aim()[0],targetX:mouse.x+cam,targetY:mouse.y-galleryPan(),hit:new Set(),firing:false}
- advanceEye(0);sound('invoke')
+ advanceEye(0);sound('invoke',.78,'eyeRise')
 }
 function advanceEye(dt){
  const r=ray
@@ -4242,7 +4298,7 @@ function advanceEye(dt){
   r.firing=true
   let a=Math.atan2(r.targetY-r.oy,r.targetX-r.ox)
   r.u=Math.cos(a);r.v=Math.sin(a)
-  sound('gaze');burst(r.ox,r.oy,red,22)
+  sound('gaze',1.06,'eyeBeam');burst(r.ox,r.oy,red,22)
  }
  const {ox,oy,u,v}=r
  // Intersect a forward ray with each enemy's standing hitbox.
@@ -4600,6 +4656,7 @@ function underground(hud=true){
  for(let b of blast)at(b.x,b.y,()=>{let p=1-b.t/.36;c.globalAlpha=1-p;dot(0,0,155*p,'#ff7623bb');dot(0,0,100*p,'#ffe788');c.beginPath();c.arc(0,0,185*p,0,7);c.strokeStyle=white;c.lineWidth=6;c.stroke()})
  for(let s of shots){
  if(s.frag){grenade(s.x,s.y);continue}
+if(s.deflected){c.save();c.globalAlpha=clamp(s.deflected*6,0,1);path('M'+s.x+' '+s.y+'l'+(-s.u*.026)+' '+(-s.v*.026),null,gold,s.rocket||s.rock?10:4);dot(s.x,s.y,s.rocket||s.rock?6:3,white);c.restore();continue}
 if(s.rocket){at(s.x,s.y,()=>{c.rotate(Math.atan2(s.v,s.u));if(s.enemy)for(let j=1;j<12;j++)dot(-26-j*10,4*Math.sin(time*9+j),4+j,'#ded5c333');path('M-46 0L-18 -5V5Z',gold);path('M-20 -6H0L9 0L0 6H-20Z','#95a568',ink)});continue}
  if(s.wave||s.rock||s.orb||s.plasma){
   at(s.x,s.y,()=>{let f=s.rifle?'#46caff':s.enemy?(s.orb?'#cd82ff':red):'#48ffbe'
@@ -4613,7 +4670,12 @@ if(s.rocket){at(s.x,s.y,()=>{c.rotate(Math.atan2(s.v,s.u));if(s.enemy)for(let j=
  path('M'+s.x+' '+s.y+'l'+(-s.u*.023)+' '+(-s.v*.023),null,s.enemy?red:gold,s.enemy?6:3)
  dot(s.x,s.y,s.enemy?4:2,white)
  }
- for(let p of fx)rect(p.x,p.y,4,4,p.f)
+ for(let p of fx){
+  if(!p.spark){rect(p.x,p.y,4,4,p.f);continue}
+  const tail=Math.min(.028,p.t)
+  path('M'+p.x+' '+p.y+'l'+(-p.u*tail)+' '+(-p.v*tail),null,p.f,2)
+  dot(p.x,p.y,1.7,white)
+ }
  })
  if(!hud)return
  if(bag.length&&!['ride','stop'].includes(route))at(mouse.x,mouse.y,()=>{for(let j=0;j<4;j++){c.rotate(Math.PI/2);rect(-2,5,4,12,ink);rect(-1,6,2,10,white)}dot(0,0,2,red)})
@@ -4882,7 +4944,7 @@ if(campaignKey(k))return
 if(inLastCall()&&!["KeyM","KeyP","Escape"].includes(k))return
 if(route==='below'&&room>=8&&(k==='KeyF'||k==='Semicolon')){
  e.preventDefault()
- if(gift&&!paused&&!prayer&&!cool&&hp>0){ward=30;cool=300;sound('invoke')}
+ if(gift&&!paused&&!prayer&&!cool&&hp>0){ward=30;cool=300;sound('invoke',1.12,'wardOn')}
  return
 }
 if(!localBuild&&['KeyI','KeyN','KeyJ','KeyB','KeyH','KeyC','Backquote','KeyT','KeyU','KeyF'].includes(k))return
@@ -4963,8 +5025,9 @@ const cover=coverParts()
    }
    return
   }
+  const wasShielded=ward>0
   cool=Math.max(0,cool-dt);ward=Math.max(0,ward-dt);ripple=Math.max(0,ripple-dt)
-  if(ward>0&&ward<=dt)burst(x,y-85,gold,34)
+  if(wasShielded&&!ward){sound('wardOff',.91);burst(x,y-85,gold,34)}
   if(intro>0){
    intro=Math.max(0,intro-dt);time+=dt
    if(intro<1&&intro+dt>=1)sound('rack',.65,'doors')
@@ -5061,6 +5124,11 @@ if(t.t>0){if((t.t-=dt)<=0)t.h=80;continue}
 if(live&&Math.abs(t.x-x)<715&&(t.next-=dt)<=0){sound('enemy',.48,0);let a=Math.atan2(y-106-t.y,x-t.x);shots.push({x:t.x,y:t.y,u:440*Math.cos(a),v:440*Math.sin(a),enemy:true});t.next=1.65}
 }
 shots=shots.filter(s=>{
+if(s.deflected){
+ s.x+=s.u*dt;s.y+=s.v*dt
+ return (s.deflected-=dt)>0&&s.y>0&&s.y<(room===8?bridgeFloor(s.x):642)
+}
+if(deflect(s,dt))return true
 if(s.frag){
  if((s.life-=dt)<=0)return explode(s)
  let prev=s.y;s.v+=1200*dt;s.x+=s.u*dt;s.y+=s.v*dt
@@ -5074,18 +5142,18 @@ if(s.frag){
 s.x+=s.u*dt;s.y+=s.v*dt
 if(scene=='tunnel'&&!s.enemy&&(s.x<cam||s.x>cam+1440))return false
 if(s.x<0||s.x>worldWidth()||s.y<0)return false
-if(s.y>(route==='below'&&room===8?bridgeFloor(s.x):route==='stairs'?810:route==='below'&&room===4?642-elevation(s.x):642)||cover.some(([l,r,h])=>s.x>=l&&s.x<=r&&s.y>=h)){if(s.rocket)return explode(s);if(!s.enemy)sound('ricochet',.7);burst(s.x,s.y,gold,4);return false}
+if(s.y>(route==='below'&&room===8?bridgeFloor(s.x):route==='stairs'?810:route==='below'&&room===4?642-elevation(s.x):642)||cover.some(([l,r,h])=>s.x>=l&&s.x<=r&&s.y>=h)){if(s.rocket)return explode(s);psiImpact(s);if(!s.enemy)sound('ricochet',.7);burst(s.x,s.y,gold,4);return false}
 if(bagZone()&&belt.center&&!belt.done){
  let shield=false
  rideCover(u=>{if(Math.abs(s.x-u)<57&&s.y>beltTop(u)-101&&s.y<beltTop(u))shield=true})
- if(shield||s.y>beltTop(s.x)){burst(s.x,s.y,gold,4);return false}
+ if(shield||s.y>beltTop(s.x)){psiImpact(s);burst(s.x,s.y,gold,4);return false}
 }
 if(s.spent||route==="below"&&room===8&&safeCity(s.x))return false
 if(s.enemy&&s.team){
- for(let o of targets)if(o.h>0&&o.team!==s.team&&Math.abs(s.x-o.x)<27&&Math.abs(s.y-o.y)<65){labDamage(o,35,false,true);return false}
+ for(let o of targets)if(o.h>0&&o.team!==s.team&&Math.abs(s.x-o.x)<27&&Math.abs(s.y-o.y)<65){psiImpact(s);labDamage(o,35,false,true);return false}
  if(Math.abs(s.x-x)<(s.wave?44:s.big?54:26)&&s.y-(s.wave?43:s.big?30:0)<y&&s.y+(s.big?30:0)>y-(duck?93:176)){
   if(s.rocket)return explode(s)
-  wound(s.sniper?22:s.big?20:s.wave?15:s.source?.kind==='grey'?18:10);return false
+  psiImpact(s);wound(s.sniper?22:s.big?20:s.wave?15:s.source?.kind==='grey'?18:10);return false
  }
  return true
 }
@@ -5157,7 +5225,7 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 }
 let last=performance.now()
 function frame(now){if(!reload&&reloadSource)stopReloadFX();let dt=Math.min(.05,(now-last)/1000);last=now;
-syncTramAudio();syncDroneBuzz();syncMachinery()
+syncTramAudio();syncDroneBuzz();syncMachinery();syncPowers()
 if(testing){canvas.style.cursor='default';draw();testMenu();requestAnimationFrame(frame);return}
 if(!localBuild)canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
 if(home){draw();if(localBuild)campaignOverlay();else titleMenu();requestAnimationFrame(frame);return}
