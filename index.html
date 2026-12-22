@@ -2,6 +2,7 @@
 <style>*{margin:0}body{background:#090d19;display:grid;place-items:center;height:100dvh;overflow:hidden}canvas{width:min(100vw,177.7778dvh);cursor:none;touch-action:none}</style>
 <canvas width="1440" height="810"></canvas>
 <script src="combat-sfx.js"></script>
+<script src="world-sfx.js"></script>
 <script>
 let canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),ink='#101529',gold='#ffca51',white='#fff1d5',red='#ff4745',cyan='#67ecff',floor=642
 function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
@@ -73,7 +74,24 @@ function stopReloadFX(){
  if(reloadSource)reloadSource.stop()
  reloadSource=null
 }
-function sampleFX(type,strength,sample){
+let machinery
+function syncMachinery(){
+ if(!audio||typeof combatAudio==='undefined')return
+ let name
+ if(!muted&&!paused&&!testing&&!home&&!prayer&&hp>0&&scene==='tunnel'){
+  if(route==='stairs'||route==='station'&&x<landing+300||
+    route==='below'&&room===7&&x>plazaEnd-160&&x<platformStart+160)name='escalator'
+  if(route==='below'&&room===6&&belt.center&&!belt.done)name='conveyor'
+ }
+ if(name===machinery?.name)return
+ if(machinery){
+  machinery.gain.gain.setTargetAtTime(0,audio.currentTime,.025)
+  machinery.src.stop(audio.currentTime+.15)
+  machinery=null
+ }
+ if(name&&combatAudio[name])sampleFX(name,.21,name,true)
+}
+function sampleFX(type,strength,sample,loop=false){
  if(typeof combatAudio==='undefined')return false
  const name=typeof sample==='number'?weaponFX[sample]:sample==='step'?footSurface():sample==='thump'?'punch':sample
  const takes=combatAudio[name]
@@ -100,6 +118,11 @@ function sampleFX(type,strength,sample){
  }
  src.playbackRate.value=loading?Math.max(.76,src.buffer.duration/guns[weaponFX.indexOf(name.slice(5))][5]):.96+.08*Math.random()
  gain.gain.value=strength*(type==='step'?.17:loading?.31:fxVolume[name]??.44)
+ if(loop){
+  machinery={src,gain,name};src.loop=true
+  const volume=gain.gain.value;gain.gain.value=0
+  gain.gain.setTargetAtTime(volume,audio.currentTime,.07)
+ }
  src.connect(gain);gain.connect(fxBus);src.start()
  return true
 }
@@ -872,7 +895,8 @@ function transitStep(dt){
   x=tramWalk<1.35?450+315*tramWalk/1.35:379+81*(tramWalk-1.35)/.55
   if(tramWalk>=1.9){travel('tracks');return true}
  }
- if(route==='station'&&elapsed>=arrivalEnd&&elapsed-dt<arrivalEnd)sound('rack')
+ if(route==='station'&&elapsed>=6.5&&elapsed-dt<6.5)sound('brakeTrain',.28)
+ if(route==='station'&&elapsed>=arrivalEnd&&elapsed-dt<arrivalEnd)sound('rack',.48,'doors')
  if(route==='stairs'){
   let d=Math.min(rideDistance,elapsed*150)
   let previous=y
@@ -893,13 +917,14 @@ function transitStep(dt){
   if(elapsed>12&&targets.every(t=>t.h<=0)){travel('station');return true}
  }
  if(route==='ride'){
-  if(elapsed>=5.85&&elapsed-dt<5.85)sound("rack")
+  if(elapsed>=5.85&&elapsed-dt<5.85)sound('rack',.48,'doors')
+  if(elapsed>=7.1&&elapsed-dt<7.1)sound('depart',.44)
   if(elapsed<tramStop){
    let speed=clamp(Math.min(elapsed-7.1,(tramStop-elapsed)*.74),0,1)
    rolling+=speed*dt*970
    if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2)&&speed>0)sound('rail',speed*(elapsed<12.3?.27:1))
   }
-  if(elapsed>=tramBrake&&elapsed-dt<tramBrake)sound('brake')
+  if(elapsed>=11.5&&elapsed-dt<11.5)sound('brake',.52,'brakeTrain')
   if(elapsed>=tramStop&&elapsed-dt<tramStop)sound('rack')
   if(elapsed>tramStop+.65)travel('stop')
  }
@@ -1635,10 +1660,10 @@ function glassClock(dt){
  }
  let was=rupture;rupture+=dt
  let b=room===5,cx=b?963:990
- if(was<.77&&rupture>=.77)sound('rack')
- if(was<1.46&&rupture>=1.46)sound('brake')
+ if(was<.77&&rupture>=.77)sound('rack',.65,'crack')
+ if(was<1.46&&rupture>=1.46)sound('brake',.91,'crack')
  if(was<2.25&&rupture>=2.25){
-  sound('boom')
+  sound('boom',1.08,'shatter')
   burst(cx,390,cyan,60)
   for(let k=0;k<74;k++)glass.push({x:cx+Math.random()*198-99,y:219+Math.random()*300,dx:Math.random()*890-445,dy:-Math.random()*410,rot:k,w:5+Math.random()*15})
  }
@@ -2051,14 +2076,14 @@ function giant(t,dt){
  if(t.next>0)return
  if(!t.wind){
   chooseAttack(t)
-  t.wind=true;t.duration=t.next=rage?.87:1.2;t.aim=x;t.lane=y-108;sound('enemy');return
+  t.wind=true;t.duration=t.next=rage?.87:1.2;t.aim=x;t.lane=y-108;sound('enemy',.57,'snarl');return
  }
  t.wind=false
  switch(t.attack){
  case 0:
   t.slam=1
   for(let d of [-1,1])shots.push({x:t.x+d*95,y:616,u:d*(rage?1210:1010),v:0,enemy:true,team:2,wave:true})
-  burst(t.x,616,gold,50);sound('boom');break
+  burst(t.x,616,gold,50);sound('boom',1,'stomp');break
  case 1:
   t.home=t.x;t.end=t.dir<0?125:1315;t.travel=(rage?1.12:1.36)/.7;t.spin=1;t.raked=false;sound('swing');break
  case 2:{
@@ -2149,7 +2174,7 @@ function labInteract(){
  if(room===0&&atExit()&&blessing&&!doorOpen){doorOpen=true;sound('rack');return}
  if(room===0&&!blessing&&Math.abs(x-altar)<244&&ground){heed();return}
  if(atExit()&&canExit()&&(room===7||room===2&&!scanned)){
-  if(room===7){if(!exitTimer){x=nearestDoor();exitTimer=.01;sound('chime');release();ray=null;shots=[]}return}
+  if(room===7){if(!exitTimer){x=nearestDoor();exitTimer=.01;sound('chime');sound('doors',.65);release();ray=null;shots=[]}return}
   if(room===2&&!scanned){scanned=true;doorTime=.01;sound('chime');return}
   
   return
@@ -2182,7 +2207,7 @@ function facilityTick(dt){
  if(room===0){hp=100;return}
  if(scanned&&!doorOpen&&(doorTime+=dt)>1){doorOpen=true;sound('rack')}
  if(room===7){
-  if(exitTimer){exitTimer+=dt;return}
+  if(exitTimer){if(exitTimer<1&&exitTimer+dt>=1)sound('depart',.87);exitTimer+=dt;return}
   trainTick(dt)
  }
 
@@ -2547,7 +2572,8 @@ function trainTick(dt){
   const t=newFoe([Math.max(platformStart+30,cam-75),'swat'],j)
   t.dir=1;targets.push(t)
  }
- if(before<17&&doorTime>=17)sound('brake')
+ if(before<17&&doorTime>=17)sound('brake',.77,'brakeTrain')
+ if(before<20&&doorTime>=20)sound('doors',.65)
  if(before<21&&doorTime>=21){
   sound('chime')
   // Leave a clear doorway if the player is waiting at the train.
@@ -2810,7 +2836,7 @@ function cityStart(id,campaign=false){
  radioStart=null;gunmen=[];bridgeRaid=id===29;hallExit=0;gift=id>=27;intro=id===25?4:0;ward=cool=ripple=0
  x=id===25?508:id===26?5870:id===28?10900:id===29?guardCheckpointX:10200;cam=id===26?5150:Math.max(0,x-550)
  if(id===29)y=bridgeFloor(x)
- if(id===25){for(const id of bag)ammo[id]=Math.max(ammo[id],guns[id][1]*2);loot.push({x:2260,i:2,t:0});sound('rail')}
+ if(id===25){for(const id of bag)ammo[id]=Math.max(ammo[id],guns[id][1]*2);loot.push({x:2260,i:2,t:0});sound('rail',.75,'brakeTrain')}
  else targets=targets.filter(t=>t.home>x)
  hp=100
  if(campaign)reachCheckpoint(25)
@@ -3137,14 +3163,14 @@ function cloneTick(t,dt){
  }
  if(t.action==='windup')t.dir=t.x<=245?1:t.x>=1195?-1:x<t.x?-1:1
  if((t.next-=dt)>0)return
- if(t.action==='windup'){t.action='rush';sound('thunder');return}
+ if(t.action==='windup'){t.action='rush';sound('thunder',1,'roar');return}
  if(t.action==='rest'){
   t.dir=x<t.x?-1:1
   t.action=phase>1&&t.burst++%2===0?'pitch':'stomp';t.next=.88;return
  }
  if(t.action==='stomp'){
   for(let d of [-1,1])foeShot(t,d===1?0:Math.PI,490,{wave:true,y:614})
-  sound('boom')
+  sound('boom',1,'stomp')
  }else{
   const a=Math.atan2(y-92-410,x-t.x)
   for(let k=-1;k<2;k++)foeShot(t,a+k*.16,550,{rock:true,y:410})
@@ -3858,7 +3884,7 @@ function bagMovement(dt){
   z.travel+=delta;z.center+=delta
   const span=Math.min(355,Math.max(0,(unload+20-z.center)*.48))
   x=clamp(x+delta,Math.max(feed,z.center-span),Math.min(limit+225,z.center+span))
-  if(Math.floor(z.travel/90)!==Math.floor((z.travel-delta)/90))sound('roller')
+  if(!machinery&&Math.floor(z.travel/90)!==Math.floor((z.travel-delta)/90))sound('roller')
   if(z.center>=unload+20){
    z.done=true;x=unload+20;sound('chime')
    reachCheckpoint(24)
@@ -4898,7 +4924,7 @@ if(k=='KeyR')load()
 if(k=='KeyF'){live=!live;shots=shots.filter(s=>!s.enemy);targets.forEach(t=>t.next=1)}
 if(k=='KeyQ')equip(1-slot)
 if(k=='Digit1'||k=='Digit2')equip(+k.at(-1)-1)
-if(k=='KeyE'&&scene=='tunnel'&&!route&&!upstairs&&Math.abs(x-5570)<146&&ground&&targets.every(t=>t.h<=0)){lifting=1.35;release();sound('rack');return}
+if(k=='KeyE'&&scene=='tunnel'&&!route&&!upstairs&&Math.abs(x-5570)<146&&ground&&targets.every(t=>t.h<=0)){lifting=1.35;release();sound('rack',.78,'lift');return}
 if(k=='KeyE'){let p=nearby();if(p){if(scene=='tunnel'&&bag.includes(p.i))return;let old=bag.length==2?bag[slot]:null;if(old==null)slot=bag.length;bag[slot]=p.i;reload=0;if(old==null)loot.splice(loot.indexOf(p),1);else p.i=old}}
 }
 onkeyup=e=>keys[e.code]=false
@@ -4941,7 +4967,7 @@ const cover=coverParts()
   if(ward>0&&ward<=dt)burst(x,y-85,gold,34)
   if(intro>0){
    intro=Math.max(0,intro-dt);time+=dt
-   if(intro<1&&intro+dt>=1)sound('rack')
+   if(intro<1&&intro+dt>=1)sound('rack',.65,'doors')
    return
   }
  }
@@ -5131,7 +5157,7 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 }
 let last=performance.now()
 function frame(now){if(!reload&&reloadSource)stopReloadFX();let dt=Math.min(.05,(now-last)/1000);last=now;
-syncTramAudio();syncDroneBuzz()
+syncTramAudio();syncDroneBuzz();syncMachinery()
 if(testing){canvas.style.cursor='default';draw();testMenu();requestAnimationFrame(frame);return}
 if(!localBuild)canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
 if(home){draw();if(localBuild)campaignOverlay();else titleMenu();requestAnimationFrame(frame);return}
