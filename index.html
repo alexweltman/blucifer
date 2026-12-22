@@ -343,7 +343,7 @@ path('M-13 -34L-3 -43L20 -36L31 -25L14 -29L19 -24L0 -28L-11 -19Z',ink)
 path('M6 -19L23 -14L12 -10Z',ink,ink,4);c.shadowColor='red';c.shadowBlur=10;path('M6 -19L23 -14L12 -12Z','#ff1722','red');dot(15,-15,2,'#fff3aa');c.shadowBlur=0
 dot(38,4,3,ink);path('M21 5L41 11',null,ink,2)
 }
-function hero(){
+function hero(pose){
 if(lowPassage())return crawlPose()
 let [dir,a]=aim(),i=bag[slot],blue='#197ad6',light='#56c6ff',dark='#153b91'
 if(route==='stop'&&tramWalk){dir=1;a=.3}
@@ -355,7 +355,13 @@ c.scale(dir,1);c.lineJoin='round'
 let stride=ground?Math.sin(walk)*Math.min(1,Math.abs(v)/230):.77
 for(let k of [-1,1])at(0,duck?-35:-69,()=>{
 let foot=k*(23+stride*25),lift=ground?Math.max(0,k*Math.cos(walk)*Math.min(1,Math.abs(v)/220)*21):k==1?20:3
+if(pose){
+ c.rotate(-1.44*(pose.fold-pose.lean))
+ lift+=pose.tuck*(k===1?36:15)
+ foot+=pose.tuck*k*16
+}
 let knee=duck?k*28+16:foot*.65+10,b=duck?35:69
+if(pose)knee+=pose.tuck*18
 let d='M'+k*9+' 0L'+knee+' '+(b*.47-lift*.6)+'L'+foot+' '+(b-11-lift)
 path(d,null,ink,30);path(d,null,k==1?'#34394a':'#222737',23);path(d,null,'#46485a',5)
 rect(knee-15,b*.47-lift*.6-11,25,15,ink);rect(knee-13,b*.47-lift*.6-9,21,4,'#5d5966')
@@ -370,6 +376,7 @@ path('M-21 -19L-13 -23Q5 4 16 -19L23 -15Q18 -4 31 4L21 33L-22 36L-28 7Z','#fff6d
 path('M-26 5L4 20L-10 20L19 29L-21 34Z','#adb1c8')
 rect(-24,31,47,12,ink);rect(4,33,13,7,'#9a8790')
 at(0,-25,()=>{
+if(pose)c.rotate(.32*pose.lean+.16*pose.tuck)
 if(ray)c.rotate(ray.tilt)
 horseFace(blue,light,dark)
 })
@@ -452,7 +459,158 @@ rect(0,618,1440,24,'#191d32')
 }
 let upstairs=false,lifting=0
 let scene='oracle',page=0,clock=0
-const speech=['Awaken, my son.','A great evil has spread to the realm.','The denizens of Denver need their lord.','Awaken, and bring vengeance to those who seek to harm my children.']
+// Camera poses are [zoom, horizontal crop fraction, vertical crop fraction].
+// Each shot owns its caption timings so recorded dialogue can replace the reading clock.
+const folios=typeof Image==='undefined'?[]:[1,2,3,4,5,'cherry-creek','foundry'].map(i=>{
+ const img=new Image();img.src='origin/'+i+'.jpg';return img
+})
+// First value is an absolute panel offset. Remaining values are relative caption changes.
+const gospelTiming=[[0.0, 4.24, 6.86, 10.4], [14.55], [19.44], [25.16, 5.29], [35.22, 6.46], [44.9, 4.34, 7.1, 10.54], [58.5], [64.26], [67.25], [70.34, 3.12], [76.99, 2.41], [83.34], [88.34, 5.45], [96.8, 3.01], [103.02, 7.0], [113.58], [120.55, 3.65], [128.85], [132.89], [136.06, 4.62], [144.88], [150.03083, 2.01], [154.67983]]
+const gospel=[
+[0, [1, 0.5, 0.5], [1.18, 0.55, 0.18], "In the beginning, two brothers ruled the universe:|Yahweh, and Lucifer.|But Lucifer grew weary of his brother’s mercy.|And so he plotted to seize the throne for himself."],
+[3, [1.24, 0.6, 0], [1, 0.45, 1], "Enraged by his betrayal, Yahweh cast his brother from Heaven."],
+[4, [1.18, 0, 0.4], [1.06, 0.95, 0.85], "There, wounded and alone, Lucifer was discovered by a wild mare."],
+[5, [1, 0.5, 0.5], [1.19, 0.5, 0.44], "And the mare showed him the very mercy he had sought to banish from Heaven.|And in time, the Prince of Darkness fell in love."],
+[6, [1.22, 0, 0.42], [1.06, 1, 0.78], "Yahweh discovered his brother’s refuge and condemned him to an eternity beneath the Earth.|But Lucifer had left something behind."],
+[7, [1.04, 0.83, 0], [1.32, 0.5, 1], "On the coldest night of winter, beneath an azure comet,|the mare gave birth to a son.|His coat was as blue as the comet’s tail.|And she named him Blucifer."],
+[8, [1, 0.5, 0.5], [1.12, 0.47, 0.94], "From the depths of Hell came three demon kings, each bearing a gift."],
+[9, [1.02, 0.5, 0.5], [1.2, 0.81, 0.55], "Abaddon brought the gift of Strength."],
+[10, [1.14, 0.15, 0.53], [1.02, 0.5, 0.5], "Beelzebub brought the gift of Endurance."],
+[11, [1.23, 0.35, 0.85], [1, 0.5, 0.5], "And Azazel, the gift of Wisdom.|For they knew what he would one day become."],
+[20, [1.23, 0, 0.38], [1.08, 1, 0.5], "Many centuries passed.|When settlers first made camp along the banks of Cherry Creek,"],
+[12, [1.15, 0, 0.46], [1.12, 1, 0.35], "they were preyed upon by an ancient evil that dwelled beneath the mountains."],
+[13, [1.15, 0.55, 0.12], [1, 0.5, 0.5], "But when all hope was lost, a great blue beast descended from the peaks|and drove the monsters deep underground."],
+[14, [1, 0.5, 0.5], [1.12, 0.38, 0.36], "The settlers built shrines in his honor.|For thirty years, there was peace."],
+[15, [1.04, 0.7, 0.6], [1.2, 0.2, 0.42], "And so, content that his people were safe, Blucifer closed his eyes for the last time.|He was laid to rest in a meadow east of Denver."],
+[17, [1.2, 0.5, 0.1], [1, 0.5, 0.5], "His followers erected a magnificent likeness above his tomb, that he might watch over them for eternity."],
+[16, [1.14, 0.03, 0.1], [1, 0.5, 0.5], "But soon came those who worshipped his uncle.|They destroyed his churches and drove his followers from the land."],
+[17, [1.03, 0.5, 0.4], [1.17, 1, 0], "In time, all that remained was the statue."],
+[18, [1.21, 0, 0], [1.08, 0, 0], "And as the decades gave way to a century…"],
+[21, [1.54, 0, 0.91], [1, 0.5, 0.5], "…the banished creatures gathered their strength, biding their time.|Until, at last, they began their assault upon the surface."],
+[19, [1, 0.5, 0.5], [1.13, 0.12, 0.4], "And from the depths of Hell, Lucifer called upon his son."],
+[19, [1.13, 0.12, 0.4], [1.32, 0.01, 0.28], "Arise, my son.|There is work to be done."]
+].map(([panel,from,to,copy],i)=>{
+ const [offset,...cuts]=gospelTiming[i]
+ const duration=gospelTiming[i+1][0]-offset
+ const cues=copy.split('|').map((text,j)=>({text,start:cuts[j-1]??0,end:cuts[j]??duration}))
+ return {panel,from,to,cues,duration,offset}
+})
+// Native media works on file URLs too. The recording drives the camera clock.
+const gospelAudio=typeof Audio==='function'?new Audio('origin/gospel.wav'):null
+const strikeAudio=typeof Audio==='function'?new Audio('origin/strikes.wav'):null
+let storyWaiting=false,storySilent=false,storyStarting=false
+function playStory(){
+ if(!gospelAudio||storySilent||storyStarting||storyPaused||testing||home||scene!=='oracle')return
+ storyWaiting=false
+ gospelAudio.muted=muted
+ if(!gospelAudio.paused)return
+ storyStarting=true
+ gospelAudio.play().catch(e=>{
+  if(e.name==='NotAllowedError')storyWaiting=true
+  else if(e.name!=='AbortError')storySilent=true
+ }).finally(()=>storyStarting=false)
+}
+function storyTick(dt){
+ const img=panelImage(gospel[page].panel)
+ if(storyPaused||document.hidden||img&&!img.complete){gospelAudio?.pause();return}
+ if(!gospelAudio||storySilent||gospelAudio.error){
+  clock+=dt
+  if(clock>=gospel[page].duration)turnPanel(1)
+  return
+ }
+ if(gospelAudio.ended){change('bolt');return}
+ if(storyWaiting)return
+ playStory()
+ const t=gospelAudio.currentTime
+ while(page+1<gospel.length&&t>=gospel[page+1].offset)page++
+ clock=clamp(t-gospel[page].offset,0,gospel[page].duration)
+}
+function stopOpening(){
+ gospelAudio?.pause();strikeAudio?.pause()
+}
+let storyPaused=false
+function turnPanel(delta){
+ if(page+delta>=gospel.length){storyPaused=false;change('bolt');return}
+ page=Math.max(0,page+delta);clock=0
+ if(gospelAudio)gospelAudio.currentTime=gospel[page].offset
+ playStory()
+}
+// The first five pages are 2x2 grids. Subsequent illustrations are full frames.
+function panelImage(id){return folios[id<20?id>>2:5+id-20]}
+function panelReady(id){
+ const img=panelImage(id)
+ return img&&img.naturalWidth>0
+}
+function panelArt(id,z,u,v){
+ const img=panelImage(id)
+ if(!panelReady(id))return
+ // Inset all edges to keep ink gutters out of the camera.
+ const grid=id<20?2:1,w=img.naturalWidth/grid,h=img.naturalHeight/grid
+ const sw=Math.min(w-12,(h-12)*16/9)/z,sh=sw*9/16
+ c.drawImage(img,(id%grid)*w+6+(w-12-sw)*u,((id>>1)%grid)*h+6+(h-12-sh)*v,sw,sh,0,0,1440,810)
+}
+function shotArt(shot,t){
+ const f=t*t*(3-2*t)
+ panelArt(shot.panel,...shot.from.map((a,i)=>a+(shot.to[i]-a)*f))
+}
+function gospelFrame(){
+ const shot=gospel[page],t=clock/shot.duration
+ rect(0,0,1440,810,'#080709')
+ c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+ const dissolve=shot.panel===17&&page>0&&gospel[page-1].panel===16?0:shot.panel===18?1.65:shot.panel===21?1.25:shot.panel===2||shot.panel===12?.08:.53
+ if(!storyPaused&&!storyWaiting&&clock<dissolve){
+  if(page)shotArt(gospel[page-1],1)
+  c.globalAlpha=clock/dissolve
+ }
+ shotArt(shot,clamp(t,0,1));c.globalAlpha=1
+ const above=shot.panel===7||shot.panel===8
+ if(above)rect(0,0,1440,220,grad(0,220,'#060509dc','#06050995','#06050900'))
+ else rect(0,522,1440,288,grad(522,810,'#06050900','#060509af','#060509fa'))
+ const cue=shot.cues.find(q=>q.end>clock)||shot.cues.at(-1)
+ const last=page===gospel.length-1
+ c.textAlign='center';c.font=(last?'italic 48':'36')+'px Georgia, serif'
+ c.shadowColor='#000';c.shadowBlur=6;c.fillStyle=last?'#ffcf89':'#fff3da'
+ c.globalAlpha=storyPaused?1:clamp(Math.min(clock-cue.start,cue.end-clock)*7,0,1)
+ const words=cue.text.split(' ')
+ let lines=[cue.text]
+ if(c.measureText(cue.text).width>1190){
+  let best=Infinity
+  for(let j=1;j<words.length;j++){
+   const pair=[words.slice(0,j).join(' '),words.slice(j).join(' ')]
+   const width=Math.max(...pair.map(l=>c.measureText(l).width))
+   if(width<best){best=width;lines=pair}
+  }
+ }
+ lines.forEach((l,i)=>c.fillText(l,720,(above?91:715)+(i-(lines.length-1)/2)*46,1250))
+ c.shadowBlur=0;c.globalAlpha=1
+ rect(0,806,1440*(page+t)/gospel.length,3,'#d0a464')
+ if(storyWaiting){
+  c.globalAlpha=1;c.fillStyle='#fff1d5';c.font='italic 46px Georgia'
+  c.fillText('BLUCIFER: VENGEANCE',720,687)
+  c.font='20px monospace';c.fillText('CLICK OR PRESS ENTER TO BEGIN',720,751)
+ }else if(storyPaused||page===0&&clock<6){
+  c.font='16px monospace';c.fillStyle='#e3d3b7'
+  c.fillText((storyPaused?'SPACE  Resume':'SPACE  Pause')+'      ← / →  Panel      ENTER  Next      ESC  Skip',720,786)
+ }
+ c.restore()
+}
+function airportStrike(){
+ panelArt(18,1,.5,.5)
+ const i=clock<strikes[1]?0:clock<strikes[2]?1:2,age=clock-strikes[i]
+ c.save()
+ c.shadowColor='#ff1700';c.shadowBlur=22
+ dot(641,71,5+3*i+8*Math.exp(-age*9),'#ff3517')
+ c.shadowColor='#79caff';c.shadowBlur=12
+ const cracks=['M641 71l-29 19 7 22-27 28 5 31-26 42','M571 213l-18 17 12 32-39 27 4 30-47 28-39 68','M444 415l-7 35-44 40-8 42-40 59m181-302 38 14 8 26 41 22']
+ for(let j=0;j<=i;j++)path(cracks[j],null,'#d0ecff',2)
+ if(age<.46){
+  c.globalAlpha=(1-age/.46)**2
+  const bolt=['M185 0L359 37 341 53 529 40 496 66 641 71M359 37L317 91 223 116','M1125 0L956 58 979 70 850 95 872 66 641 71M850 95L833 128 757 155','M563 0L607 22 582 37 641 71M607 22L711 14 767 54'][i]
+  path(bolt,null,'#91c8ff',14);path(bolt,null,'white',5)
+  c.globalAlpha*=.32+i*.18;rect(0,0,1440,810,'#eefaff')
+ }
+ c.restore()
+}
 function change(next){
  if(next==='retry'&&route==='below'){
  if(entryState)restoreCheckpoint(entryState,true);else startTest(chapterIDs[room])
@@ -468,8 +626,19 @@ function change(next){
 }
  route=''
  release();paused=false;scene=next;clock=0
- if(next=='oracle'){page=0;time=0}
- if(next=='bolt'){sound('thunder');prepareTomb()}
+ if(next=='oracle'){
+  page=0;storyWaiting=storyPaused=storySilent=false;time=0
+  if(gospelAudio)gospelAudio.currentTime=0
+  playStory()
+ }
+ if(next=='bolt'){
+  gospelAudio?.pause();storyWaiting=storyPaused=false
+  if(strikeAudio){
+   strikeAudio.currentTime=0;strikeAudio.muted=muted
+   strikeAudio.play().catch(()=>{if(scene==='bolt')sound('thunder')})
+  }else sound('thunder')
+  prepareTomb()
+ }
  if(next=='tomb'){prepareTomb();scene='tunnel'}
  if(next=='retry'&&upstairs){scene='tunnel';enterA(true);return}
  if(next=='retry'){prepareTomb();scene='tunnel';x=2720;cam=2110}
@@ -515,18 +684,6 @@ function statue(){
 function cinematic(){
  night()
  at(684,551,()=>{c.scale(1.29,1.17);c.translate(-684,-551);statue()})
- if(home&&!localBuild)return
- if(scene=='oracle'){
- rect(0,590,1440,220,grad(590,810,'#090e2000','#080d1e'))
- rect(119,619,1202,146,'#090f24');rect(119,619,1202,3,'#bb8a60')
- at(720,620,()=>{c.rotate(Math.PI/4);rect(-8,-8,16,16,gold)})
- c.fillStyle=white;c.textAlign='center';c.font='italic 36px Georgia'
- c.fillText(speech[page],720,690,1140)
- for(let j=0;j<4;j++)dot(166+j*23,735,5,j<=page?gold:'#4d4a60')
- label('ENTER  ▸',1270,741,18,gold,'right')
- }else{
- lightning()
- }
 }
 function industrial(second=false){
  rect(0,0,1440,810,grad(0,650,'#10142b','#43405b','#1e273d'))
@@ -553,8 +710,74 @@ function industrial(second=false){
  rect(0,642,1440,168,grad(642,810,'#504761','#0b1022'));rect(0,642,1440,4,'#968095')
  for(let j=0;j<12;j++)path('M'+j*145+' 646l-65 164',null,ink,3)
 }
+const endAwakening=13.6
+function riseEase(t,start,duration){
+ const p=clamp((t-start)/duration,0,1)
+ return p*p*(3-2*p)
+}
+function resurrection(){
+ const sit=riseEase(clock,6.29,1.25),stand=riseEase(clock,7.78,.76)
+ const leap=clamp((clock-8.57)/.86,0,1),arc=4*leap*(1-leap)
+ const land=clamp((clock-9.43)/.36,0,1)
+ const px=680+28*stand+259*leap
+ const py=617+59*(1-sit)-94*stand+119*leap*leap-109*arc+12*Math.sin(Math.PI*land)
+ if(clock<6.29)return
+ at(0,0,()=>{
+  // The lip hides the legs until the vault clears the front of the stone.
+  c.beginPath();c.rect(0,0,1440,544+200*riseEase(clock,8.69,.27));c.clip()
+  c.translate(px,py-69)
+  c.rotate(-1.55*(1-sit)+.24*Math.sin(Math.PI*stand)+.14*arc)
+  c.translate(-x,69-y)
+  hero({tuck:arc,lean:1-sit,fold:1-stand})
+ })
+ if(leap>0)at(px,645,()=>{
+  c.globalAlpha=.65*leap;c.beginPath();c.ellipse(0,0,53,8,0,0,7);c.fillStyle=ink;c.fill()
+ })
+}
+function gospelTitle(){
+ if(clock<10.25)return
+ const hit=riseEase(clock,10.25,.24),fade=1-riseEase(clock,12.67,endAwakening-12.67)
+ at(720,393,()=>{
+  c.globalAlpha=hit*fade
+  rect(-720,-393,1440,810,'#050514e6')
+  const scale=1+.23*(1-hit)+.04*riseEase(clock,10.49,3)
+  c.scale(scale,scale)
+  c.textAlign='center';c.font='900 202px Georgia, serif'
+  c.shadowColor='#b12c17';c.shadowBlur=42
+  c.fillStyle='#6f2219';c.fillText('BLUCIFER:',0,35,1230)
+  c.shadowBlur=0;c.fillStyle=grad(-125,29,'#fff8dc','#e6b875','#a65732')
+  c.fillText('BLUCIFER:',0,26,1230)
+  c.globalAlpha*=riseEase(clock,10.43,.32)
+  c.font='bold 88px Georgia, serif';c.fillStyle='#ff593b'
+  c.fillText('V E N G E A N C E',0,147,930)
+  for(const side of [-1,1])at(0,0,()=>{
+   c.scale(side,1);path('M442 117L614 111L442 106Z','#e4ae6b')
+  })
+ })
+}
+const sepulchre=typeof Audio==='function'?new Audio('origin/sepulchre.mp3'):null
+let tombStarting=false
+function syncTombMusic(dt){
+ if(!sepulchre)return
+ const reveal=scene==='bolt'&&clock>=11
+ const inside=scene==='tunnel'&&!route&&(!upstairs||lifting>0)
+ if(!reveal&&!inside){
+  sepulchre.pause()
+  if(sepulchre.currentTime)sepulchre.currentTime=0
+  return
+ }
+ if(testing||home||paused||document.hidden||hp<=0){sepulchre.pause();return}
+ sepulchre.loop=true;sepulchre.muted=muted
+ const target=.48*(reveal?riseEase(clock,11,2.6):upstairs?riseEase(lifting,0,.44):1)
+ sepulchre.volume=sepulchre.currentTime===0?0:Math.max(0,Math.min(target,sepulchre.volume+dt*.38))
+ if(sepulchre.paused&&!tombStarting&&!sepulchre.error){
+  tombStarting=true
+  sepulchre.play().catch(()=>{}).finally(()=>{tombStarting=false})
+ }
+}
+
 function coffin(){
- // Open stone sarcophagus and displaced lid
+ const slide=scene==='bolt'?riseEase(clock,4.91,1.97):1
  at(549,642,()=>{c.scale(1.16,1.16);
  rect(-14,-13,322,13,ink)
  path('M0 -86L39 -121H255L294 -86V-16H0Z','#8f929f',ink,5)
@@ -563,6 +786,13 @@ function coffin(){
  for(let j of [9,36,260,279])rect(j,-75,7,54,'#48485e')
  rect(51,-71,202,43,ink);rect(54,-68,196,37,'#af8252');rect(57,-65,190,31,'#513a37')
  c.font='bold 22px Georgia';c.fillStyle='#ffe1a1';c.textAlign='center';c.fillText('Blucifer',152,-44)
+ if(slide>0&&slide<1){
+  c.shadowBlur=16;c.shadowColor='#ff591f'
+  rect(12,-89,254*slide,3,'#ffb960')
+  c.shadowBlur=0
+ }
+ c.translate(121+166*slide,0)
+ c.scale(1.04,1)
  path('M-114 -104L-74 -139H133L167 -104V-88H-114Z','#787e94',ink,4)
  path('M-110 -106L-72 -136H132L163 -106Z','#b1b6be')
  path('M-77 -113L-58 -130H121L139 -113Z','#828a9b')
@@ -4423,12 +4653,18 @@ function descent(){
  let p=clamp((clock-2.09)/(endPan-2.09),0,1)
  let offset=Math.round(depth*p*p*(3-2*p))
  at(0,-offset,()=>{
- if(offset<810)cinematic()
+ if(offset<810){
+  if(panelReady(18))airportStrike();else{cinematic();lightning()}
+ }
  if(offset<depth){
- fault()
+ if(panelReady(18)){
+  c.save();c.beginPath();c.rect(0,740,1440,490);c.clip();fault();c.restore()
+  rect(0,640,1440,168,grad(640,808,'#130e1800','#130e18','#130e1800'))
+ }else fault()
  }
  if(offset+810>depth)at(0,depth,()=>underground(false))
  })
+ gospelTitle()
 }
 function tomb(){
  rect(0,0,1440,810,'#151529')
@@ -4440,8 +4676,8 @@ function tomb(){
  if(n%4==0)path('M63 1L81 22L68 24L98 53L78 27L89 23Z','#211f32')
  })
  }
- for(let cx of [210,720,1152])at(cx,350,()=>{
- c.scale(cx===720?1:cx===210?.66:.43,1)
+ for(let cx of [210,720,1230])at(cx,350,()=>{
+ c.scale(cx===720?1:.66,1)
  path('M-237 292V0A237 237 0 0 1 237 0V292Z',grad(-230,300,'#111327','#302939','#161629'))
  for(let j=0;j<17;j++)at(0,0,()=>{
  c.rotate((j+.5)*Math.PI/17-Math.PI/2)
@@ -4453,13 +4689,7 @@ function tomb(){
  for(let j of [-8,264]){rect(-49,j,98,30,'#302739');rect(-44,j+2,88,8,'#9d806e')}
  })
  })
- at(720,346,()=>{
- for(let r of [165,150,113]){c.strokeStyle=r==150?'#996045':'#614354';c.lineWidth=r==165?9:3;c.beginPath();c.arc(0,0,r,0,7);c.stroke()}
- for(let j=0;j<32;j++)at(0,0,()=>{c.rotate(j*Math.PI/16);path('M-6 -140L0 -121L6 -140',null,j%4?'#875141':'#ffc375',3)})
- path('M-92 -61L0 108L92 -61L-101 29L101 29Z',null,'#be6540',5)
- path('M-86 -78Q-73 -9 -24 -31L0 -50L24 -31Q73 -9 86 -78Q96 3 39 4L20 56L0 67L-20 56L-39 4Q-96 3 -86 -78Z','#171628','#dc854e',3)
- for(let d of [-1,1])at(0,0,()=>{c.scale(d,1);path('M7 9L31 -6L16 15Z','#ff5c36')})
- })
+ at(720,142,()=>{c.scale(.8,.8);lancet()})
  rect(0,642,1440,168,grad(642,810,'#514356','#141628'))
  for(let j=0;j<14;j++)path('M'+j*120+' 642l'+(j-6)*25+' 168',null,ink,4)
  rect(0,641,1440,4,'#a37b6c');rect(0,699,1440,5,'#251f33')
@@ -4479,7 +4709,7 @@ function tomb(){
  for(let i=0;i<145;i++)dot(45+i*251%1330+Math.sin(i+time)*12,630-(time*12+i*71)%510,1.4,'#ffca7866')
 }
 function breach(){
- at(1440,0,()=>{
+ at(1570,0,()=>{
  path('M-110 641V322L97 289L56 355L19 372L-13 414L-25 463L-6 501L-15 564L33 630L41 641Z','#111324')
  path('M-99 635L-91 432L-45 397L-69 456L-48 532L-66 598L-2 640Z','#242236')
  // Broken facing stones and exposed masonry above the opening.
@@ -4627,12 +4857,13 @@ function underground(hud=true){
  if(cam>0&&cam<2880)at(1440,0,industrial)
  if(cam>1440&&cam<4320)at(2880,0,checkpoint)
  if(cam<1440){c.save();c.beginPath();c.rect(0,0,1440,810);c.clip();tomb();coffin();c.restore()}
- if(cam<1630)breach()
+ if(cam<1760)breach()
  }
  if(upstairs||route==='tracks'||route==='below')for(let p of supplies)if(Math.abs(cam+720-p.x)<830)supplyArt(p)
  if(route!=='stairs'||elapsed>=12)for(let t of targets)if(t.x>cam-200&&t.x<cam+1640){if(t.facility)labActor(t);else guard(t)}
  if(route==='below')drawFragments()
- if(!(route==='below'&&(exitTimer>0||room===8&&intro>.28))){
+ if(scene==='bolt')resurrection()
+ else if(!(route==='below'&&(exitTimer>0||room===8&&intro>.28))){
  c.beginPath();c.ellipse(x,ground?y+3:footing()+3,53,8,0,0,7);c.fillStyle='#090c1dbb';c.fill()
  if(tramWalk){
   const scale=.78+.22*clamp(Math.abs(tramWalk-1.35)/.46,0,1)
@@ -4734,6 +4965,7 @@ const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before e
 const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,32,33]
 let testing=false,selection=1,testTrack=null
 function startTest(i,retry=false){
+ stopOpening()
  if(!retry){entryState=null;testTrack=null;testing=false;playtest=true;home=confirmNew=false;noticeEnd=0}
  testing=false;paused=false;lifting=0;route='';upstairs=false;scene='tunnel';cleared=false
  reset()
@@ -4828,14 +5060,14 @@ function readSave(){
  }catch{return null}
 }
 const localBuild=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-let saved=readSave(),home=!localBuild||!!saved,confirmNew=false,choice=saved?1:0
+let saved=readSave(),home=true,confirmNew=false,choice=saved?1:0
 function menuItems(){
- return confirmNew?['Cancel','Start New Game']:saved?['New Game','Load Game']:['New Game']
+ return confirmNew?['Cancel','Start New Game']:['New Game','Load Game']
 }
-function menuCenter(i){return menuItems().length===1?720:530+i*380}
+function menuCenter(i){return 530+i*380}
 function menuAt(){
  if(mouse.y<671||mouse.y>741)return -1
- return menuItems().findIndex((_,i)=>Math.abs(mouse.x-menuCenter(i))<=172)
+ return menuItems().findIndex((_,i)=>(i===0||saved)&&Math.abs(mouse.x-menuCenter(i))<=172)
 }
 function selectGame(i){
  if(i<0||i>=menuItems().length)return
@@ -4847,6 +5079,8 @@ function selectGame(i){
  change('oracle')
 }
 function titleMenu(){
+ rect(0,0,1440,810,'#080d21')
+ if(panelReady(18))panelArt(18,1,.5,.5)
  rect(0,434,1440,376,grad(434,754,'#070b1c00','#080d21f5','#080d21'))
  at(720,540,()=>{
   c.transform(1,0,-.15,1,0,0);c.font='900 106px Arial';c.textAlign='center'
@@ -4858,11 +5092,16 @@ function titleMenu(){
  if(confirmNew)label('Replace your save when you reach the tomb?',720,641,22,white,'center')
  menuItems().forEach((item,i)=>{
   const u=menuCenter(i),focus=choice===i
+  if(i===1&&!saved){
+   rect(u-172,671,344,70,'#26334b')
+   label(item,u,715,26,'#8998ae','center')
+   return
+  }
   rect(u-172,671,344,70,focus?gold:'#4e6581')
   if(!focus)rect(u-169,674,338,64,'#111b30')
   label(item,u,715,26,focus?ink:white,'center')
  })
- label(confirmNew?'Esc to cancel':saved?'←  →   Select     Enter   Confirm':'Enter to start',720,784,17,'#abbbcf','center')
+ label(confirmNew?'Esc to cancel':saved?'←  →   Select     Enter   Confirm':'Enter to start     •     No saved game',720,784,17,'#abbbcf','center')
 }
 function notifySave(message){
  notice=message;noticeEnd=performance.now()+2000
@@ -4900,33 +5139,19 @@ function restoreCheckpoint(s,isTest){
 }
 function campaignKey(k){
  if(testing)return false
- if(!localBuild&&home){
+ if(home){
   if(k==='Escape'&&confirmNew)selectGame(0)
-  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','Tab'].includes(k))choice=(choice+1)%menuItems().length
+  if(saved&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','Tab'].includes(k))choice=1-choice
+  if(k==='KeyL'&&saved&&!confirmNew)selectGame(1)
+  if(k==='KeyN'&&!confirmNew)selectGame(0)
   if(k==='Enter'||k==='NumpadEnter'||k==='Space')selectGame(choice)
   return true
  }
  if(k==='KeyL'){continueGame();return true}
- if(!home)return false
- if(k==='KeyC'||k==='Backquote')return false
- if(k==='Escape'){confirmNew=false;return true}
- if(k==='KeyN'){confirmNew=true;return true}
- if(k==='Enter'||k==='NumpadEnter'){
-  if(confirmNew){
-   home=confirmNew=playtest=false;saved=null
-   change('oracle')
-  }else continueGame()
- }
- return true
+ return false
 }
 function campaignOverlay(){
- if(home){
-  rect(0,590,1440,220,'#090f24')
-  rect(140,602,1160,3,gold)
-  label(confirmNew?'Start a new game?':'Continue  •  '+checkpoints[saved.id],720,664,33,white,'center')
-  label(confirmNew?'Your current save will be replaced when you reach the tomb.':'Health '+saved.hp+' / 100     •     '+(saved.bag.length?saved.bag.map(i=>guns[i][0]).join('  +  '):'Unarmed'),720,710,20,white,'center')
-  label(confirmNew?'ENTER  Confirm      ESC  Cancel':'ENTER  Continue      N  New game',720,766,22,gold,'center')
- }else if((localBuild||saved)&&(paused||scene==='oracle')){
+ if((localBuild||saved)&&(paused||scene==='oracle'&&storyPaused)){
   label(playtest?'Playtest   •   L  Load campaign':'L  Last checkpoint',1400,90,17,white,'right')
  }
  if(performance.now()<noticeEnd){
@@ -4938,7 +5163,7 @@ onkeydown=e=>{
 if(e.metaKey||e.altKey){release();return}
 let k=e.code;if(e.repeat)return
 unlock()
-if(!localBuild&&home)e.preventDefault()
+if(home)e.preventDefault()
 if((testing||k==='KeyC'||localBuild&&k==='Backquote')&&testKey(e))return
 if(campaignKey(k))return
 if(inLastCall()&&!["KeyM","KeyP","Escape"].includes(k))return
@@ -4948,7 +5173,7 @@ if(route==='below'&&room>=8&&(k==='KeyF'||k==='Semicolon')){
  return
 }
 if(!localBuild&&['KeyI','KeyN','KeyJ','KeyB','KeyH','KeyC','Backquote','KeyT','KeyU','KeyF'].includes(k))return
-if(k=='KeyM'){muted=!muted;if(fxBus)fxBus.gain.value=muted?0:1;return}
+if(k=='KeyM'){muted=!muted;for(const clip of [gospelAudio,strikeAudio])if(clip)clip.muted=muted;if(fxBus)fxBus.gain.value=muted?0:1;return}
 if(k=='Space'||k.startsWith('Arrow'))e.preventDefault()
 if(prayer){if(k==='Enter'||k==='NumpadEnter'){prayer=paused=false;elapsed=5}return}
 if(playtest&&route==='below'&&blessing&&k==='KeyH'){charge=capacity;sound('prayers');return}
@@ -4957,7 +5182,14 @@ if(k=='KeyN'){startTest(4);return}
 if(k=='KeyJ'){startTest(3);return}
 if(k=='KeyB'){startTest(11);return}
 if(scene=='oracle'||scene=='bolt'){
- if(scene=='oracle'&&(k=='Enter'||k=='NumpadEnter')){e.preventDefault();if(page===speech.length-1)change('bolt');else page++}
+ if(scene==='bolt'&&k==='Escape'&&clock>=endPan){clock=endAwakening;strikeAudio?.pause();return}
+ if(scene==='oracle'){
+  if(k==='Escape'){storyPaused=false;change('bolt')}
+  if(storyWaiting&&['Space','Enter','NumpadEnter'].includes(k)){e.preventDefault();playStory();return}
+  if(k==='Space'){storyPaused=!storyPaused;if(storyPaused)gospelAudio?.pause();else playStory()}
+  if(k==='ArrowLeft')turnPanel(-1)
+  if(['Enter','NumpadEnter','ArrowRight'].includes(k)){e.preventDefault();turnPanel(1)}
+ }
  return
 }
 if(scene=='tunnel'&&hp<=0&&(k=='Enter'||k=='NumpadEnter')){if(!playtest&&saved)continueGame();else change('retry');return}
@@ -4992,11 +5224,12 @@ if(k=='KeyE'){let p=nearby();if(p){if(scene=='tunnel'&&bag.includes(p.i))return;
 onkeyup=e=>keys[e.code]=false
 function release(){keys={};fire=false;duck=false;jump=0}
 onblur=()=>{release();paused=scene=='range'||scene=='tunnel'}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)onblur()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopOpening();onblur()}})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
 function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.left)*1440/b.width;mouse.y=(e.clientY-b.top)*810/b.height}
-onmousemove=e=>{pointer(e);if(!testing&&!localBuild&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
-canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&!localBuild&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(testOrder[i]);return}
+onmousemove=e=>{pointer(e);if(!testing&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
+canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(testOrder[i]);return}
+if(scene==='oracle'&&storyWaiting&&!home){playStory();return}
 if(inLastCall()||prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else fire=true}}
 onmouseup=()=>fire=false
 let lastWheel=-Infinity,wheelDirection=0
@@ -5174,6 +5407,7 @@ function drawHero(){
 function draw(){
 if(scene=='tunnel')return underground()
 if(scene=='bolt')return descent()
+if(scene==='oracle'&&!home)return gospelFrame()
 if(scene!='range')return cinematic()
 sky(cam)
 at(-cam,0,()=>{
@@ -5225,23 +5459,31 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 }
 let last=performance.now()
 function frame(now){if(!reload&&reloadSource)stopReloadFX();let dt=Math.min(.05,(now-last)/1000);last=now;
-syncTramAudio();syncDroneBuzz();syncMachinery();syncPowers()
+syncTramAudio();syncDroneBuzz();syncMachinery();syncPowers();syncTombMusic(dt)
+if(scene!=='oracle'||testing||home)gospelAudio?.pause()
+if(scene!=='bolt'||testing||home||document.hidden)strikeAudio?.pause()
+if(scene==='bolt'&&document.hidden)dt=0
 if(testing){canvas.style.cursor='default';draw();testMenu();requestAnimationFrame(frame);return}
-if(!localBuild)canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
-if(home){draw();if(localBuild)campaignOverlay();else titleMenu();requestAnimationFrame(frame);return}
-if(!paused)clock+=dt
+canvas.style.cursor=home?(menuAt()>=0?'pointer':'default'):'none'
+if(home){titleMenu();requestAnimationFrame(frame);return}
+if(scene==='oracle')storyTick(dt)
+else if(!paused)clock+=dt
 if(scene=='oracle'||scene=='bolt'){
  time+=dt
  if(scene=='bolt'){
- for(let t of strikes.slice(1))if(clock-dt<t&&clock>=t)sound('thunder')
- if(clock>=endPan){change('tunnel');reachCheckpoint(1)}
+ if(strikeAudio&&!strikeAudio.paused&&strikeAudio.currentTime>0)clock=strikeAudio.currentTime
+ if(!strikeAudio||strikeAudio.error)for(let t of strikes.slice(1))if(clock-dt<t&&clock>=t)sound('thunder')
+ if(strikeAudio&&strikeAudio.paused&&!strikeAudio.ended&&!strikeAudio.error&&clock>.15&&clock<endAwakening&&strikeAudio.currentTime>.05){
+  strikeAudio.currentTime=clock;strikeAudio.play().catch(()=>{})
+ }
+ if(clock>=endAwakening){strikeAudio?.pause();change('tunnel');reachCheckpoint(1)}
  }
  dt=0
 }
 while(dt>0&&!paused&&hp>0){let n=Math.min(.004,dt);step(n);dt-=n}draw()
 
 campaignOverlay()
-if(localBuild&&(scene==='oracle'||paused)){rect(1192,24,218,36,'#0d1327dc');label('C   Checkpoints',1301,48,18,white,'center')}
+if(localBuild&&(scene==='oracle'&&storyPaused||paused)){rect(1192,24,218,36,'#0d1327dc');label('C   Checkpoints',1301,48,18,white,'center')}
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script>
