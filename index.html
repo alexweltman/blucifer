@@ -241,7 +241,7 @@ function toss(){
 // Local elbow and hand positions, timed from windup through recovery.
 const pitchLength=.152,releaseAt=.068,followThrough=pitchLength-releaseAt
 const pitch=[[0,-8,17,20,4],[.028,-29,8,-13,-19],[.045,-12,-9,8,-34],[releaseAt,18,-14,57,-23],[.097,24,6,62,7],[pitchLength,-5,18,33,7]]
-function pose(t,poses=pitch){
+function samplePose(t,poses=pitch){
  let j=1;while(j<poses.length-1&&poses[j][0]<t)j++
  let a=poses[j-1],b=poses[j],f=clamp((t-a[0])/(b[0]-a[0]),0,1)
  return a.slice(1).map((v,k)=>{
@@ -250,7 +250,7 @@ function pose(t,poses=pitch){
  })
 }
 function launch(){
- let [,,hx,hy]=pose(releaseAt),sx=clamp(x+throwDir*(hx+(duck?7:0)),5,worldWidth()-5),sy=y-(duck?51:111)+hy
+ let [,,hx,hy]=samplePose(releaseAt),sx=clamp(x+throwDir*(hx+(duck?7:0)),5,worldWidth()-5),sy=y-(duck?51:111)+hy
  let dx=throwX-sx,dy=throwY-sy,t=clamp(Math.abs(dx)/690,.52,1.08)
  let u=clamp(dx/t,-800,800),speedY=clamp(dy/t-600*t,-915,260)
  // Low, close aim drives the grenade into the ground at throwing speed.
@@ -298,7 +298,7 @@ function punch(){
  punchTime=swingLength;struck=new Set();flash=0;sound('swing')
 }
 function fist(t=swingLength-punchTime){
- let [ex,ey,hx,hy,lean]=pose(t,hook)
+ let [ex,ey,hx,hy,lean]=samplePose(t,hook)
  let a=punchAngle*clamp(Math.min(t/.048,(swingLength-t)/.07),0,1),cs=Math.cos(a),sn=Math.sin(a)
  return [hx*cs-hy*sn,hx*sn+hy*cs,ex*cs-ey*sn,ex*sn+ey*cs,lean]
 }
@@ -413,7 +413,7 @@ if(punchTime||(!throwCD&&i==null)){
  angle=punchTime?Math.atan2(ty-elbow,tx-joint):0
  arm('M-14 0L'+joint+' '+elbow+'L'+tx+' '+ty)
 }else if(throwCD>0){
- ;[joint,elbow,tx,ty]=pose(pitchLength-throwCD)
+ ;[joint,elbow,tx,ty]=samplePose(pitchLength-throwCD)
  arm('M-14 0L'+joint+' '+elbow+'L'+tx+' '+ty)
  if(throwCD>followThrough)grenade(tx,ty)
  angle=Math.atan2(ty-elbow,tx-joint)
@@ -4928,7 +4928,7 @@ if(s.rocket){at(s.x,s.y,()=>{c.rotate(Math.atan2(s.v,s.u));if(s.enemy)for(let j=
   rect(31,61,218*charge/capacity,9,red)
   label(charge===capacity?'[G]  EYE OF ABADDON':'ABADDON  '+charge+' / 2000',32,92,17,charge===capacity?gold:white)
   label(!bag.length?'UNARMED':reload?'RELOADING':(bag[slot]===1?'M4':guns[bag[slot]][0])+'    '+mag[bag[slot]]+' / '+ammo[bag[slot]],32,116,16,white)
-  if(playtest)label('H  Charge eye',1402,52,17,gold,'right')
+  if(canDebugCharge())label('H  Charge eye',1402,52,17,gold,'right')
  }
  if(upstairs&&cleared){rect(517,31,406,42,ink);label('CONCOURSE CLEAR',720,60,21,gold,'center')}
  rect(0,738,1440,72,'#0b1022')
@@ -5060,6 +5060,7 @@ function readSave(){
  }catch{return null}
 }
 const localBuild=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+function canDebugCharge(){return localBuild&&playtest&&route==='below'&&blessing}
 let saved=readSave(),home=true,confirmNew=false,choice=saved?1:0
 function menuItems(){
  return confirmNew?['Cancel','Start New Game']:['New Game','Load Game']
@@ -5176,7 +5177,7 @@ if(!localBuild&&['KeyI','KeyN','KeyJ','KeyB','KeyH','KeyC','Backquote','KeyT','K
 if(k=='KeyM'){muted=!muted;for(const clip of [gospelAudio,strikeAudio])if(clip)clip.muted=muted;if(fxBus)fxBus.gain.value=muted?0:1;return}
 if(k=='Space'||k.startsWith('Arrow'))e.preventDefault()
 if(prayer){if(k==='Enter'||k==='NumpadEnter'){prayer=paused=false;elapsed=5}return}
-if(playtest&&route==='below'&&blessing&&k==='KeyH'){charge=capacity;sound('prayers');return}
+if(k==='KeyH'&&canDebugCharge()){charge=capacity;sound('prayers');return}
 if(k=='KeyI'){startTest(0);return}
 if(k=='KeyN'){startTest(4);return}
 if(k=='KeyJ'){startTest(3);return}
