@@ -209,6 +209,7 @@ function sampleFX(type,strength,sample,loop=false,duration=0,remaining=duration)
   gain.gain.setTargetAtTime(volume,audio.currentTime,.07)
  }
  if(duration)src.playbackRate.value=src.buffer.duration/duration
+ if(type==='royalVoice')src.playbackRate.value*=.8
  if(name==='eyeBeam'||name==='eyeRise')src.playbackRate.value=1
  if(name==='marksman'){
   src.playbackRate.value*=.92
@@ -332,10 +333,13 @@ function reactToDamage(t,bullet){
  if(t.h<=0&&!metal&&!t.boss&&t.kind!=='clone')t.collapse=Math.floor(Math.random()*3)
  if(!audio||muted)return
  if(bullet)sound(metal?'armor':'bodyHit',.92)
- if(!t.guard||!['guard','tsa','swat','agent','sniper','security',undefined].includes(t.kind))return
+ const reptile=['worker','scientist','enforcer','royal'].includes(t.kind)
+ const human=['guard','tsa','swat','agent','sniper','security',undefined].includes(t.kind)
+ if(!t.guard||!(reptile||human))return
  const now=audio.currentTime,dead=t.h<=0
  if(now<nextVoice||now<(t.voiceAfter||0)||Math.random()>= (dead ? .22 : .50))return
- sound(dead?'lastBreath':'flinch',dead ? .84 : .72)
+ const cue=reptile ? (dead?'reptileDeath':'reptilePain') : (dead?'lastBreath':'flinch')
+ sound(t.kind==='royal'?'royalVoice':cue,dead ? .84 : .72,cue)
  nextVoice=now+(dead?1.65:.85)
  t.voiceAfter=now+2.4
 }
@@ -2487,17 +2491,48 @@ function spinningBear(t){
   c.strokeStyle=j===1?'#fff6e1':'#ff995e';c.lineWidth=2;c.stroke()
  }
 }
+const staggerDuration=.82
+// Local coordinates at the feet, positive X faces the enemy's aim.
+function staggerFall(f,hip,depth,compression=0){
+ function ease(a,b){
+  const u=clamp((f-a)/(b-a),0,1)
+  return u*u*(3-2*u)
+ }
+ const back=ease(0,.33),catchUp=ease(.21,.46)
+ const buckle=ease(.35,.86),drop=clamp((f-.34)/.57,0,1)
+ const pitch=-.23*ease(0,.14)*(1-ease(.14,.46))+Math.PI/2*drop**1.65
+ const rebound=Math.sin(Math.PI*clamp((f-.91)/.09,0,1))
+ const pelvis=-28*back+29*buckle
+ const height=hip-8*back-(hip-depth-8)*buckle+3*rebound
+ for(const k of [-1,1]){
+  const step=k<0?back:catchUp
+  const foot=16*k-28*step-(k<0?24:40)*buckle
+  const lift=11*Math.sin(Math.PI*step)
+  const knee=(pelvis+foot)/2+8+12*back-16*buckle
+  const leg='M'+(pelvis+k*9)+' '+(-height)+'L'+knee+' '+(-height*.5-lift-3)+'L'+foot+' '+(-9-lift)
+  path(leg,null,ink,23);path(leg,null,'#34374c',16)
+  rect(foot-10,-13-lift,30,13,ink)
+ }
+ c.translate(pelvis,-height);c.rotate(pitch-.045*rebound)
+ c.scale(1-compression*ease(.77,.91),1);c.translate(0,hip)
+}
 function fallen(t){
  let b=t.boss?1.6:1,w=t.boss?94:t.kind==='royal'?49:40
  let f=t.fall
  c.translate(t.x,642);c.scale(t.dir,1)
  c.beginPath();c.rect(-500,-720,1000,720);c.clip()
  if(t.h<=0){
+  if(t.collapse===1){
+   c.translate(0,(t.y-642+108+(t.base?642-t.base:0))*(1-f))
+   staggerFall(f,79,35,.26)
+   c.translate(0,-108)
+   return
+  }
   let p=f*(2-f)
   c.translate(0,-w*b*p+(t.y-642+108*b+(t.base?642-t.base:0))*(1-p))
   const fold=t.collapse===2?Math.sin(p*Math.PI):0
   c.scale(1,1-.38*p-.32*fold)
-  c.rotate((t.collapse===1?1:-1)*Math.PI*.5*(t.collapse===2?p*p:p))
+  c.rotate(-Math.PI*.5*(t.collapse===2?p*p:p))
   c.translate(0,-108*b)
  }else c.translate(0,t.y-642)
 }
@@ -2677,7 +2712,7 @@ function giant(t,dt){
  t.move++;t.next=rage?.78:1.22
 }
 function agentStep(t,dt){
- if(t.h<=0){t.fall=Math.min(1,t.fall+dt*(t.boss?1.4:3.5));t.kick=t.stride=t.flash=0;return}
+ if(t.h<=0){t.fall=Math.min(1,t.fall+dt*(t.boss?1.4:t.collapse===1?1/staggerDuration:3.5));t.kick=t.stride=t.flash=0;return}
  t.kick=Math.max(0,t.kick-dt*4.9);t.push=Math.max(0,t.push-dt)
  if(room===4&&rupture<2.55){
   if(t.kind==='grey'){
@@ -2843,7 +2878,7 @@ function lizard(t){
  let stride=t.stride||0
  if(t.h<=0)path('M-5 37Q-48 66 -28 127Q-27 98 -23 18Z','#548248',ink,4)
  else path('M-5 37Q-40 99 -99 '+(66+stride*.6)+'Q-47 80 -26 12Z','#548248',ink,4)
- for(let d of [-1,1]){
+ if(t.collapse!==1)for(let d of [-1,1]){
   let foot=15*d+stride*d,up=t.h>0?Math.max(0,Math.cos(t.walkPhase)*d)*Math.abs(stride)*1.4:0
   let leg='M'+d*12+' 29L'+(d*14+stride*d*.5+up)+' '+(67-up)+'L'+foot+' '+(98-up)
   path(leg,null,ink,25);path(leg,null,'#34374c',17)
@@ -5069,7 +5104,7 @@ function checkpoint(){
 }
 function watch(t,dt){
  if(t.facility)return agentStep(t,dt)
- if(t.h<=0){if(t.rear)t.y=Math.min(534,t.y+dt*480);t.fall=Math.min(1,t.fall+dt*3.8);return}
+ if(t.h<=0){if(t.rear)t.y=Math.min(534,t.y+dt*480);t.fall=Math.min(1,t.fall+dt*(t.collapse===1?1/staggerDuration:3.8));return}
  t.stun=Math.max(0,t.stun-dt);t.flash=Math.max(0,t.flash-dt)
  let dx=x-t.x
  if(t.solo&&x<3010)return
@@ -5107,9 +5142,10 @@ function guard(t){
  const f=t.fall||0,kneel=t.collapse===2,forward=t.collapse===1
  const bend=kneel?Math.min(1,f*2.4):0
  const tilt=kneel?clamp((f-.38)/.62,0,1):f
- const pitch=(forward||kneel?1:-1)*tilt*tilt*Math.PI/2
- if(!kneel){
-  c.translate((forward?12:-20)*f,-24*f-10*Math.sin(Math.PI*f))
+ const pitch=(kneel?1:-1)*tilt*tilt*Math.PI/2
+ if(forward)staggerFall(f,65,23)
+ else if(!kneel){
+  c.translate(-20*f,-24*f-10*Math.sin(Math.PI*f))
   c.rotate(pitch)
  }
  if(t.stun>0&&t.h>0)c.transform(1,0,.17,1,0,0)
@@ -5124,7 +5160,7 @@ function guard(t){
   }
   c.translate(0,-65+39*bend);c.rotate(pitch);c.translate(0,65)
  }
- let strideLeg=t.stride||0;if(!kneel)for(let k of [-1,1])at(k*9,-65,()=>{
+ let strideLeg=t.stride||0;if(!kneel&&!forward)for(let k of [-1,1])at(k*9,-65,()=>{
  let d='M0 0L'+(k*9+6)+' 32L'+k*(15+strideLeg)+' 56'
  path(d,null,ink,24);path(d,null,'#303448',17);path(d,null,'#46495c',5)
  rect(k*(15+strideLeg)-11,51,32,14,ink);rect(k*(15+strideLeg)-9,59,27,2,'#595669')
