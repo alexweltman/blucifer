@@ -3,6 +3,7 @@
 <canvas width="1440" height="810"></canvas>
 <script src="combat-sfx.js"></script>
 <script src="world-sfx.js"></script>
+<script src="reaction-sfx.js"></script>
 <script>
 let canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),ink='#101529',gold='#ffca51',white='#fff1d5',red='#ff4745',cyan='#67ecff',floor=642
 function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
@@ -104,7 +105,7 @@ if(i==2)rect(22-15*(motion?motion.pump:Math.sin(Math.PI*clamp(cd/.61,0,1))),-9,2
 if(i==3){rect(-9,-29,36,8,ink);rect(0,-22,8,6,ink);rect(24,-31,7,12,ink);rect(29,-29,2,7,cyan)}
 if(i==1)for(let j=0;j<5;j++)rect(27+j*6,-15,3,5,ink)
 }
-let audio,noise,muted=false,lastHit=-1
+let audio,noise,muted=false,nextVoice=0
 function unlock(){
  if(!window.AudioContext)return
  if(!audio){audio=new AudioContext();noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate)
@@ -180,7 +181,7 @@ function sampleFX(type,strength,sample,loop=false,duration=0,remaining=duration)
  const name=typeof sample==='number'?weaponFX[sample]:sample==='step'?footSurface():sample==='thump'?'punch':sample
  const takes=combatAudio[name]
  if(!takes)return false
- const gap=name==='spark'?.055:name==='ricochet'?.105:name==='armor'?.065:type==='enemy'?.035:0
+ const gap=name==='bodyHit'?.055:name==='spark'?.055:name==='ricochet'?.105:name==='armor'?.065:type==='enemy'?.035:0
  if(gap&&audio.currentTime-(fxTimes.get(name)??-1)<gap)return true
  fxTimes.set(name,audio.currentTime)
  const index=takeIndex.get(name)||0,key=name+index
@@ -252,7 +253,7 @@ function sound(type,strength=1,sample=type){
  if(type=='rack'){hiss(4500,.18,.23);hiss(6800,.1,.2,.085)}
  if(type=='enemy'){play(960,155,.29,.095,0,'triangle');hiss(4200,.12,.12)}
  if(type=='hurt'){play(177,42,.43,.16,0,'sawtooth');hiss(2900,.4,.28)}
- if(type=='hit'&&audio.currentTime-lastHit>.045){lastHit=audio.currentTime;play(1640,1160,.14,.085);hiss(6100,.115,.19)}
+
  if(type=='bounce'){
   play(1280,1100,.105,.105*strength,0,'triangle')
   play(2350,2140,.162,.052*strength,.003)
@@ -326,9 +327,21 @@ function launch(){
  }
  shots.push({frag:true,angle:0,spin:0,x:sx,y:sy,u,v:speedY,life:1.45})
 }
-function damage(t,d,fromEye=false){
- if(t.facility)return labDamage(t,d,fromEye)
- t.h-=d;sound('hit')
+function reactToDamage(t,bullet){
+ const metal=t.kind==='drone'
+ if(t.h<=0&&!metal&&!t.boss&&t.kind!=='clone')t.collapse=Math.floor(Math.random()*3)
+ if(!audio||muted)return
+ if(bullet)sound(metal?'armor':'bodyHit',.92)
+ if(!t.guard||!['guard','tsa','swat','agent','sniper','security',undefined].includes(t.kind))return
+ const now=audio.currentTime,dead=t.h<=0
+ if(now<nextVoice||now<(t.voiceAfter||0)||Math.random()>= (dead ? .22 : .50))return
+ sound(dead?'lastBreath':'flinch',dead ? .84 : .72)
+ nextVoice=now+(dead?1.65:.85)
+ t.voiceAfter=now+2.4
+}
+function damage(t,d,fromEye=false,bullet=false){
+ if(t.facility)return labDamage(t,d,fromEye,false,bullet)
+ t.h-=d;reactToDamage(t,bullet)
  if(t.guard){
   t.stun=t.kind==='swat' ? .065 : .32;if(t.kind!=='swat')t.next=.36
   if(t.h<=0){t.t=Infinity;score++;let id=t.kind==='swat'?1:0
@@ -661,7 +674,7 @@ function reloadPose(i,aimAngle,arm,blue,light){
   return u*u*(3-2*u)
  }
  const blend=ease(0,.14)*(1-ease(.9,1)),pump=ease(.77,.86)-ease(.86,.95)
- const angle=aimAngle*(1-blend)+[ -.32,-.27,-.17,-.22,.16,-.33,-.24 ][i]*blend
+ const angle=aimAngle*(1-blend)+[ -.08,-.12,-.17,-.22,.16,-.33,-.24 ][i]*blend
  const gx=gripX()-(i===4?39:6)*blend,gy=gripDown+(duck?1:9)*blend
  const plasma=i>=5,rocket=i===4,shotgun=i===2
  const port=[0,19,13,19,84,10,24][i],size=[21,28,0,21,0,19,26][i]
@@ -675,12 +688,21 @@ function reloadPose(i,aimAngle,arm,blue,light){
  }else if(rocket){
   hx=port+14*(1-rise)+6;hy=-5+16*(1-rise)
  }
- const handle=[6,13,34,4,30,15,25][i]-pump*[12,6,15,23,0,0,0][i]
+ const handle=[-10,16,34,4,30,15,25][i]-pump*[12,6,15,23,0,0,0][i]
  const reach=ease(.02,shotgun ? .1 : .22),finish=ease(seat,shotgun ? .81 : seat+.17),rest=ease(.91,1)
- hx=22+(hx-22)*reach
+ // Keep the support wrist below the receiver. Approach the slide from behind.
+ const home=i===0?5:22
+ hx=home+(hx-home)*reach
  hy=2+(hy-2)*reach
- hx+=(handle-hx)*finish;hy+=((i<4&&!shotgun?-13:0)-hy)*finish
- hx+=(22-hx)*rest;hy+=(2-hy)*rest
+ hx+=(handle-hx)*finish;const contact=i===0?-14:i===1?10:i===3?-13:0
+ hy+=(contact-hy)*finish
+ if(i===0){
+  const rack=ease(seat,seat+.11)-ease(.87,.95)
+  hx+=( -11-12*pump-hx)*rack
+  hy=hy*(1-finish)+finish*(12-26*(ease(.66,.74)-ease(.86,.93)))
+ }
+ hx+=(home-hx)*rest;hy+=(2-hy)*rest
+ if(i===1)hy=Math.max(hy,9*blend)
  const cos=Math.cos(angle),sin=Math.sin(angle)
  const point=(u,v)=>[u*cos-v*sin,u*sin+v*cos]
  const [sx,sy]=point(gx+hx,gy+hy),[tx,ty]=point(gx,gy)
@@ -717,9 +739,10 @@ function reloadPose(i,aimAngle,arm,blue,light){
     c.globalAlpha=ease(seat-.25,seat-.19);clip(false)
    })
   }
+  if(i===0)hand(hx,hy)
   gun(i,{pump,charged:ease(seat,seat+.21)})
   if(i===1||i===3){rect(6-pump*(i===3?23:6),-14,13,5,ink);rect(6-pump*(i===3?23:6),-14,7,3,white)}
-  hand(hx,hy)
+  if(i!==0)hand(hx,hy)
  })
  arm('M-14 0Q-18 '+(duck?24:39)+' '+tx+' '+ty)
  dot(-15,-3,13,blue);rect(-23,-12,14,4,light)
@@ -2472,7 +2495,9 @@ function fallen(t){
  if(t.h<=0){
   let p=f*(2-f)
   c.translate(0,-w*b*p+(t.y-642+108*b+(t.base?642-t.base:0))*(1-p))
-  c.scale(1,1-.38*p);c.rotate(-Math.PI*.5*p)
+  const fold=t.collapse===2?Math.sin(p*Math.PI):0
+  c.scale(1,1-.38*p-.32*fold)
+  c.rotate((t.collapse===1?1:-1)*Math.PI*.5*(t.collapse===2?p*p:p))
   c.translate(0,-108*b)
  }else c.translate(0,t.y-642)
 }
@@ -2510,7 +2535,7 @@ function heed(){
  awaken();sound('prayers');release();prayer=true
  reachCheckpoint(14)
 }
-function labDamage(t,d,eye=false,other=false){
+function labDamage(t,d,eye=false,other=false,bullet=false){
  if(t.h<=0)return
  if(!engaged(t))return
  if(!other&&((room===5&&rupture<2.95)||(room===4&&rupture<2.5)))return
@@ -2518,7 +2543,7 @@ function labDamage(t,d,eye=false,other=false){
   let absorbed=Math.min(t.barrier,d);if(absorbed)sound('armor',.75);t.barrier-=absorbed;d-=absorbed
   burst(t.x+t.dir*45,t.y,cyan,6)
  }
- t.h-=d;t.stun=.09;sound('hit')
+ t.h-=d;t.stun=.09;if(d>0&&!other)reactToDamage(t,bullet)
  if(t.h>0)return
  t.t=Infinity;t.fall=0;t.dip=t.sway=t.spin=t.slam=t.stun=t.wind=t.flash=t.stride=t.kick=t.push=t.barrier=t.a=0;t.alert=false
  burst(t.x,t.y,t.team===2?'#d486fd':'#85ff97',t.boss?64:18)
@@ -5078,11 +5103,28 @@ function guard(t){
 
  at(t.x,t.y+108,()=>{
  c.beginPath();c.rect(-215,-240,430,240);c.clip()
- c.scale(t.dir,1);c.translate(0,-24*t.fall);c.rotate(-t.fall*Math.PI/2)
+ c.scale(t.dir,1)
+ const f=t.fall||0,kneel=t.collapse===2,forward=t.collapse===1
+ const bend=kneel?Math.min(1,f*2.4):0
+ const tilt=kneel?clamp((f-.38)/.62,0,1):f
+ const pitch=(forward||kneel?1:-1)*tilt*tilt*Math.PI/2
+ if(!kneel){
+  c.translate((forward?12:-20)*f,-24*f-10*Math.sin(Math.PI*f))
+  c.rotate(pitch)
+ }
  if(t.stun>0&&t.h>0)c.transform(1,0,.17,1,0,0)
  let heavy=t.kind==='swat',tsa=t.kind==='tsa'
  let shirt=t.stun>.02?'#ff9181':t.kind==='agent'||t.kind==='sniper'?'#19192a':heavy?'#38454d':tsa?'#317bda':'#77879c'
- let strideLeg=t.stride||0;for(let k of [-1,1])at(k*9,-65,()=>{
+ if(kneel){
+  for(const k of [-1,1]){
+   const foot=k*19-21*bend
+   const leg='M'+k*9+' '+(-65+39*bend)+'L'+(k*12+29*bend)+' '+(-33+23*bend)+'L'+foot+' -9'
+   path(leg,null,ink,24);path(leg,null,'#303448',17);path(leg,null,'#46495c',5)
+   rect(foot-9,-12,29,12,ink)
+  }
+  c.translate(0,-65+39*bend);c.rotate(pitch);c.translate(0,65)
+ }
+ let strideLeg=t.stride||0;if(!kneel)for(let k of [-1,1])at(k*9,-65,()=>{
  let d='M0 0L'+(k*9+6)+' 32L'+k*(15+strideLeg)+' 56'
  path(d,null,ink,24);path(d,null,'#303448',17);path(d,null,'#46495c',5)
  rect(k*(15+strideLeg)-11,51,32,14,ink);rect(k*(15+strideLeg)-9,59,27,2,'#595669')
@@ -5110,6 +5152,11 @@ function guard(t){
   rect(-29,-122,57,56,ink);rect(-23,-118,46,49,'#384452')
   for(let j=0;j<4;j++)rect(-21+j*11,-88,9,17,'#17212f')
   rect(-32,-115,15,26,'#525e69');rect(-26,-55,18,21,'#4c5863')
+ }
+ if(t.h<=0){
+  const reach=forward||kneel?22:-15
+  const arm='M-14 -108L'+(-22+reach*f)+' -78L'+(reach*2*f)+' -58'
+  path(arm,null,ink,20);path(arm,null,shirt,13);dot(reach*2*f,-58,8,'#bd8063')
  }
  if(t.h>0&&t.surprised){
   path('M-21 -112L-32 -78L-25 -61M19 -112L29 -81L36 -61',null,shirt,15)
@@ -5732,7 +5779,7 @@ if(s.enemy&&s.team){
  return true
 }
 if(s.enemy){if(Math.abs(s.x-x)<23&&s.y<y&&s.y>y-(duck?93:176)){if(hurt<=0){sound('hurt');hp-=10;hurt=.52;burst(s.x,s.y,red,12)}return false}}
-else for(let t of targets)if(t.t<=0&&engaged(t)&&(t.kind==="clone"?cloneContact(t,s):t.boss?bossContact(t,s):t.kind==="drone"?Math.abs(t.x-s.x)<48&&Math.abs(t.y-s.y)<27:t.guard?Math.abs(t.x-s.x)<24&&s.y>t.y-53&&s.y<t.y+108:Math.hypot(t.x-s.x,t.y-s.y)<34)){if(s.blocked)return false;if(s.rocket)return explode(s);damage(t,s.d);burst(s.x,s.y,gold,7);return false}
+else for(let t of targets)if(t.t<=0&&engaged(t)&&(t.kind==="clone"?cloneContact(t,s):t.boss?bossContact(t,s):t.kind==="drone"?Math.abs(t.x-s.x)<48&&Math.abs(t.y-s.y)<27:t.guard?Math.abs(t.x-s.x)<24&&s.y>t.y-53&&s.y<t.y+108:Math.hypot(t.x-s.x,t.y-s.y)<34)){if(s.blocked)return false;if(s.rocket)return explode(s);damage(t,s.d,false,true);burst(s.x,s.y,gold,7);return false}
 return true
 }
 fx=fx.filter(p=>{p.x+=dt*p.u;p.y+=dt*p.v;if(!p.smoke)p.v+=dt*680;if(p.brass)stepCase(p,dt);return (p.t-=dt)>0})
