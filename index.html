@@ -4,6 +4,9 @@
 <script src="combat-sfx.js"></script>
 <script src="world-sfx.js"></script>
 <script src="reaction-sfx.js"></script>
+<script src="thunder-sfx.js"></script>
+<script src="casa.js"></script>
+<script src="thunder.js"></script>
 <script>
 let canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),ink='#101529',gold='#ffca51',white='#fff1d5',red='#ff4745',cyan='#67ecff',floor=642
 function rect(x,y,w,h,f){c.fillStyle=f;c.fillRect(x,y,w,h)}
@@ -35,8 +38,8 @@ for(let i=0;i<20;i++){let x=i*90-cam*.6%90;rect(x,540,55,3,'#be7a75');dot(x,529,
 for(let j=0;j<5;j++)rect(0,561+j*11,1440,2,'#15193099')
 rect(0,618,1440,24,'#191d32')
 }
-const guns=[['M9 PISTOL',15,.21,19,1,1.1],['CARBINE',30,.091,13,1,1.55],['12G PUMP',6,.61,15,8,1.8],['MARKSMAN',8,.44,65,1,1.7],['ROCKET',1,.65,120,1,1.75],['ARC PISTOL',16,.19,41,1,1.05],['PLASMA',32,.11,25,1,1.55]]
-const barrelLength=[39,76,69,90,84,46,77]
+const guns=[['M9 PISTOL',15,.21,19,1,1.1],['CARBINE',30,.091,13,1,1.55],['12G PUMP',6,.61,15,8,1.8],['MARKSMAN',8,.44,65,1,1.7],['ROCKET',1,.65,120,1,1.75],['ARC PISTOL',16,.19,41,1,1.05],['PLASMA',32,.11,25,1,1.55],['THUNDERBOLT',1,.28,500,1,3]]
+const barrelLength=[39,76,69,90,84,46,77,105]
 const gripForward=39,gripDown=6,boreY=-12
 function gripX(){return gripForward-flash*5}
 function shoulder(){return duck?[7,-51]:[0,-111]}
@@ -89,6 +92,7 @@ function enemyWeapon(t){
  }
 }
 function gun(i,motion){
+if(i===7)return thunderGun(!!mag[7],(thunder.hold||0)/chargeSeconds)
 if(i>=5)return alienGun(i,motion)
 if(i===4){
 rect(-57,-26,141,28,ink);rect(-51,-23,129,20,'#596948');rect(-50,-21,128,4,'#aeba77')
@@ -119,6 +123,7 @@ let fxBus,reloadSource
 function footSurface(){
  if(route==='stairs'||route==='ride')return 'metal'
  if(route==='below'){
+  if(room===11)return x>4370&&x<6240?'metal':'concrete'
   if(room===10)return 'grass'
   if(room===8)return x<5150?'tile':x>13500&&x<15500?'metal':'concrete'
   if(room===6&&y<642)return 'metal'
@@ -139,6 +144,8 @@ function fadeFX(effect){
 function syncPowers(){
  if(!audio||typeof combatAudio==='undefined')return
  const active=!muted&&!paused&&!testing&&!home&&!prayer&&hp>0&&scene==='tunnel'&&route==='below'
+ syncThunder(active)
+ syncFalls(active)
  // Follow the caster's visible windup, including interrupted attacks and rage speed.
  const charging=t=>active&&t.h>0&&t.alert&&t.next>0&&
   (t.boss?t.wind&&t.attack===2:t.kind==='grey'&&t.next<=.84)
@@ -553,7 +560,7 @@ function reset(unarmed=false,range=false){
  tramWalk=0
  blessing=prayer=false;charge=0;ray=null
 punchTime=hitStop=0;
-release();pickupUntil=0;grenades=5;throwCD=0;blast=[];x=310;y=floor;cam=v=vy=walk=slot=cd=reload=hurt=score=jump=flash=0;ground=true;duck=false;hp=100;bag=unarmed?[]:[0];ammo=[90,120,36,40,8,0,0];mag=guns.map(g=>g[1]);shots=[];fx=[]
+release();pickupUntil=0;grenades=5;throwCD=0;blast=[];x=310;y=floor;cam=v=vy=walk=slot=cd=reload=hurt=score=jump=flash=0;ground=true;duck=false;hp=100;bag=unarmed?[]:[0];resetThunder();ammo=[90,120,36,40,8,0,0,0];mag=guns.map(g=>g[1]);shots=[];fx=[]
 // Range weapon IDs 5 and 6 overlap with conventional ammo IDs.
 loot=[[120,4],[420,1],[740,5],[970,6],[1330,2],[1640,3]].map(([x,i])=>({x,i,t:0,weapon:true}))
 loot.push(...[[220,6],[1460,7],[2010,5],[1530,8],[2110,6],[2630,7],[850,10],[2540,11],[2200,10],[2750,11],[1950,9],[1060,12],[2300,12]].map(([x,i])=>({x,i,t:0})))
@@ -668,17 +675,23 @@ if(throwCD>followThrough)c.translate(-10,0);rect(-6,-9,14,17,blue);for(let j=0;j
 })
 }
 function nearby(){return loot.find(p=>(p.weapon||p.i<5||route==="below")&&Math.abs(p.x-x)<(scene=="tunnel"?94:68)&&Math.abs(y-(p.base||642))<62)}
-function equip(s){if(bag[s]!=null&&s!=slot){slot=s;reload=0}}
+function equip(s){if(bag[s]!=null&&s!=slot){slot=s;reload=0;thunder.hold=null}}
 let shellsToLoad=0
 const shellSeat=.74
 function load(){
  const i=bag[slot]
  if(reload||!ammo[i]||mag[i]>=guns[i][1])return
+ if(i===7){reload=thunder.duration-thunder.turn;return}
  reload=guns[i][5]
  if(i===2)shellsToLoad=Math.min(ammo[i],guns[i][1]-mag[i])
  sound('load',1,'load-'+weaponFX[i])
 }
 function advanceReload(i,dt){
+ if(i===7){
+  windCrank(thunder,dt);reload=thunder.duration-thunder.turn
+  if(!reload){ammo[i]--;mag[i]=1;thunder.turn=0}
+  return
+ }
  const g=guns[i],before=reload
  reload=Math.max(0,reload-dt)
  if(i===2){
@@ -693,6 +706,7 @@ function advanceReload(i,dt){
  if(!reload&&typeof combatAudio==='undefined')sound('rack')
 }
 function reloadPose(i,aimAngle,arm,blue,light){
+ if(i===7)return at(39,6,()=>crankPose(thunder.turn,thunder.duration,blue,light))
  const t=1-reload/guns[i][5]
  function ease(a,b){
   const u=clamp((t-a)/(b-a),0,1)
@@ -955,7 +969,8 @@ function airportStrike(){
 }
 function change(next){
  if(next==='retry'&&route==='below'){
- if(room===11)return jailStart(false)
+ if(room===11&&jail.casaID)return restoreCheckpoint(playtest?entryState:saved,playtest)
+ if(room===11)return jail.demo!=null?mineCheckpoint(false):jailStart(false)
  if(entryState)restoreCheckpoint(entryState,true);else startTest(chapterIDs[room])
  return
  }
@@ -1286,7 +1301,7 @@ function announcePickup(msg){
  pickupMsg=msg;pickupUntil=time+1.25
 }
 function supplyArt(p){
- at(p.x,p.x===9020?642-rise:route==='below'&&room===7?642+clamp(platformStart-x,0,rideDistance)*slope:642,()=>{
+ at(p.x,p.base??(p.x===9020?642-rise:route==='below'&&room===7?642+clamp(platformStart-x,0,rideDistance)*slope:642),()=>{
   rect(-48,-58,96,56,ink);rect(-44,-53,88,46,'#306369')
   for(let j of [-38,29])rect(j,-51,9,46,'#8bb4ac')
   rect(-19,-44,38,33,'#102e37')
@@ -1335,6 +1350,7 @@ function collect(dt){
   let p=loot[j]
   if(p.frags&&x>=p.x-175&&x<=p.x+59&&Math.abs(y-642)<62)collectFrags(p)
   if(!bag.includes(p.i)||Math.abs(p.x-x)>59||Math.abs(y-(p.base||642))>70)continue
+  if(p.bolts){ammo[7]+=p.bolts;loot.splice(j,1);sound('boltLock');announcePickup('+3   BOLTS');continue}
   ammo[p.i]+=guns[p.i][1];loot.splice(j,1);sound('load')
   announcePickup('+'+guns[p.i][1]+(p.i>=5?'   CELLS':p.i===2?'   SHELLS':p.i===4?'   ROCKET':p.i?'   5.56':'   9MM'))
  }
@@ -2065,7 +2081,7 @@ const rooms=[
   [13480,'worker'],[13780,'calf'],[14600,'enforcer'],[15020,'calf']
  ]],
  ['HOME PLATE',1440,[],[245,1195],[[1050,'clone']]],
- ['HOLDING BLOCK',8320,[],[],[[1160,'security']]]
+ ['HOLDING BLOCK',23700,[],[8660],[[1160,'security']]]
 ]
 const vital={calf:125,clone:3,agent:105,drone:100,sniper:80,tsa:85,worker:84,security:95,swat:190,scientist:76,enforcer:180,royal:200,grey:110,boss:1500}
 const chapterIDs=[10,16,17,18,19,20,21,22,25]
@@ -2627,12 +2643,16 @@ function heed(){
  reachCheckpoint(14)
 }
 function labDamage(t,d,eye=false,other=false,bullet=false){
- if(room===11&&(!jail.open||eye))return
+ if(room===11&&t===targets[0]&&(!jail.open||eye))return
  if(t.kind==='clone'||t.action==='arrive')return
  if(t.h<=0)return
  if(!engaged(t)||room===9&&behindShutter(t.home))return
  if(room===9&&!other&&t.home<2600)joinFight()
  if(!other&&((room===5&&rupture<2.95)||(room===4&&rupture<2.5)))return
+ if(t.executioner&&bullet){
+  d*=t.state==='crank'?.46:.23
+  if(t.state!=='crank')sound('armor',.42)
+ }
  if(!eye&&t.barrier>0&&d<100){
   let absorbed=Math.min(t.barrier,d);if(absorbed)sound('armor',.75);t.barrier-=absorbed;d-=absorbed
   burst(t.x+t.dir*45,t.y,cyan,6)
@@ -2650,14 +2670,16 @@ function labDamage(t,d,eye=false,other=false,bullet=false){
   }
  }
  if(t.boss){sound('boom');for(let s of shots)if(s.enemy)s.spent=true;spawnBlast(t.x,t.y);return}
- let id=({agent:1,worker:0,tsa:0,security:0,swat:1,scientist:5,enforcer:1,royal:6})[t.kind]
+ if(t.summit)loot.push({x:t.x,base:t.base,i:7,bolts:3,t:0})
+ else if(t.casa&&t.base===casaFloor(t.x)&&!other)loot.push({x:t.x,base:t.base,i:t.kind==='royal'?6:1,t:0})
+ let id=t.executioner?7:({agent:1,worker:0,tsa:0,security:0,swat:1,scientist:5,enforcer:1,royal:6})[t.kind]
  if(id!=null&&!other&&!t.base&&(!t.chasing||belt.done))loot.push({x:t.x,i:id,t:0})
 }
 function wound(amount=10){
  if(dodgeTime)return
  if(room>=8&&(ward||room===8&&safeCity(x))){ripple=.24;return}
  if(hurt>0||hp<=0||!room)return
- hp=Math.max(0,hp-amount);hurt=.64;burst(x,y-106,red,13);sound('hurt')
+ thunder.hold=null;hp=Math.max(0,hp-amount);hurt=.64;burst(x,y-106,red,13);sound('hurt')
 }
 function foeShot(t,angle,speed,opts={}){
  shots.push({x:t.x,y:t.y,u:Math.cos(angle)*speed,v:Math.sin(angle)*speed,enemy:true,team:t.team,source:t,...opts})
@@ -2778,7 +2800,10 @@ function agentStep(t,dt){
   return
  }
  if(t.h<=0){t.fall=Math.min(1,t.fall+dt*(t.boss?1.4:t.collapse===1?1/staggerDuration:3.5));t.kick=t.stride=t.flash=0;return}
- if(room===11)return jailGuard(t,dt)
+ if(room===11&&t===targets[0])return jailGuard(t,dt)
+ if(t.summit)return summitTick(t,dt)
+ if(t.casa&&!casaVisible(t))return
+ if(t.executioner)return executionTick(t,dt)
  t.kick=Math.max(0,t.kick-dt*4.9);t.push=Math.max(0,t.push-dt)
  if(room===4&&rupture<2.55){
   if(t.kind==='grey'){
@@ -2873,7 +2898,11 @@ function labInteract(){
  if(!p||bag.includes(p.i))return
  if(p.frags)collectFrags(p)
  if(bag.length<2)slot=bag.length
- let old=bag[slot];bag[slot]=p.i;mag[p.i]=guns[p.i][1];ammo[p.i]=Math.max(ammo[p.i]||0,guns[p.i][1]*2)
+ let old=bag[slot];bag[slot]=p.i;thunder.hold=null
+ if(p.i===7){
+  if(p.bolts){ammo[7]+=p.bolts;delete p.bolts;thunder.claimed=true;sound('boltLock')}
+  else if(!thunder.claimed){mag[7]=1;ammo[7]=2;thunder.claimed=true;sound('boltLock')}
+ }else{mag[p.i]=guns[p.i][1];ammo[p.i]=Math.max(ammo[p.i]||0,guns[p.i][1]*2)}
  if(old==null)loot.splice(loot.indexOf(p),1);else p.i=old
  reload=0;sound('rack')
 }
@@ -2973,6 +3002,7 @@ function lizard(t){
   rect(-28,23,56,8,'#fff396')
  }
  at(0,-42,()=>{reptileHead();if(royal)path('M-30 -12L-34 -54L-15 -36L3 -57L23 -25Z',gold,ink,3)})
+ if(t.executioner&&t.h>0)return executionArmor(t)
  if(t.feeding&&t.h>0){
   path('M-16 -8L16 14L57 -7',null,ink,20);path('M-16 -8L16 14L57 -7',null,suit,14)
   path('M39 9Q63 -33 86 9',null,ink,4)
@@ -3050,6 +3080,7 @@ function brute(t,hasHead=true){
  if(hasHead)at(0,-57,()=>{c.scale(.63,.63);if(charge||t.push)turnedHead();else greyHead()})
 }
 function labActor(t){
+ if(t.bones&&skeleton(t))return
  if(t.kind==='calf')return drawCalf(t)
  if(t.kind==="clone")return drawClone(t)
  if(room>=8&&cityActor(t))return
@@ -3409,7 +3440,7 @@ function stationEnd(){
 }
 const stairStart=7020, rise=276, bridgeEnd=9620
 function elevation(u){return clamp((u-stairStart)/2,0,rise)}
-function footing(){if(route==="below"&&room===8)return bridgeFloor(x);if(bagZone()&&belt.center&&!belt.done)return 534;return route==='below'&&room===4?642-elevation(x):642}
+function footing(){if(inCasa())return casaFloor(x);if(route==="below"&&room===8)return bridgeFloor(x);if(bagZone()&&belt.center&&!belt.done)return 534;return route==='below'&&room===4?642-elevation(x):642}
 function provisions(u){return {x:u,heal:u===9020?100:50,open:0,used:false}}
 function trialWing(){
  if(cam+1440<4140)return
@@ -4440,11 +4471,13 @@ const boWarning=typeof Audio==='function'?new Audio('save-bo.mp3'):null
 const releaseX=880,releaseY=360,mineGate=4370
 let jail
 function jailStart(save){
+ resetThunder()
  roomEntry(11)
  jail={fade:1,releaseAge:null,open:0,shutter:0,call:-1}
  hp=100;bag=[];slot=grenades=ward=cool=knockdown=dodgeTime=intro=hallExit=0
  mag.fill(0);ammo.fill(0);gift=true;shields=5;charge=capacity
  x=380;mouse={x:710,y:480}
+ loot.push({x:5400,i:2,t:0})
  if(save)reachCheckpoint(41)
 }
 const panelGreen=.64,gateStart=1.12
@@ -4491,12 +4524,15 @@ function jailWalk(dt){
  if(guard.h>0)x=Math.min(x,742,guard.x-65)
  if(jail.shutter<1)x=Math.min(x,mineGate-65)
  if(x>3170&&ground&&jail.call<0){jail.call=0;release();v=0}
+ mineWalk(dt)
+ if(x>10000)casaWalk(dt)
  cam=clamp(x-510,0,mineGate-1440+(naveWidth-mineGate)*jail.shutter)
 }
 function jailDialogue(){
  return route==='below'&&room===11&&jail.call>=0&&jail.call<6.922
 }
 function jailUI(){
+ thunderUI()
  if(!bag.length&&nearby())panel(720,669,370,'[E]   Take handgun',gold)
  else if(!jail.shutter&&x>mineGate-245)panel(720,669,390,'[E]   Raise the gate',gold)
  if(jailDialogue()){
@@ -4664,7 +4700,8 @@ function jailArt(){
    label('RELEASE',880,297,18,white,'center')
   }
  }
- if(cam+1440>mineGate)clipArea(mineGate,naveWidth,mineArt)
+ if(cam<11000&&cam+1440>mineGate)clipArea(mineGate,11000,mineArt)
+ if(cam+1440>11000)casaArt()
  if(Math.abs(cam+720-mineGate)<810)at(mineGate,0,()=>{
   rect(-46,0,92,321,ink)
   at(-30,302-jail.shutter*350,()=>{
@@ -4676,8 +4713,8 @@ function jailArt(){
  })
 }
 function mineArt(){
- rect(mineGate,0,4300,810,grad(0,705,'#100e1b','#583c37','#342632'))
- for(let i=0;i<26;i++)at(mineGate+i*169,0,()=>{
+ rect(mineGate,0,naveWidth-mineGate,810,grad(0,705,'#100e1b','#583c37','#342632'))
+ for(let i=0;i<43;i++)at(mineGate+i*169,0,()=>{
   if(mineGate+i*169<cam-200||mineGate+i*169>cam+1620)return
   for(let j=0;j<6;j++)at(j%2*64,j*101,()=>{
    c.scale(1,1+.1*Math.sin(i*19+j))
@@ -4686,9 +4723,9 @@ function mineArt(){
    path('M88 29L20 65L-61 47L10 39Z','#130d1d55')
   })
  })
- rect(mineGate,642,4300,168,grad(642,754,'#60453a','#36252a','#231c27'))
- rect(mineGate,642,4300,5,'#bb8559')
- for(let i=0;i<9;i++){
+ rect(mineGate,642,naveWidth-mineGate,168,grad(642,754,'#60453a','#36252a','#231c27'))
+ rect(mineGate,642,naveWidth-mineGate,5,'#bb8559')
+ for(let i=0;i<15;i++){
   const u=4560+465*i
   if(Math.abs(cam+720-u)>1110)continue
   at(u,0,()=>{
@@ -4698,7 +4735,8 @@ function mineArt(){
    rect(-30,120,504,56,ink);rect(-25,126,495,43,'#72462f');rect(-23,160,492,7,'#381f20')
    for(let k=0;k<6;k++)dot(17+k*80,147,4,ink)
    const dining=u>6100
-   if(dining&&i===6){
+   if(i===9||i===12){mineBar(i)}
+   else if(dining&&[6,10,14].includes(i)){
     path('M43 584V376L102 271L218 229L312 257L405 363V584Z','#16172d',ink,9)
     halo(247,451,215,'#2543d189')
     for(let k=0;k<7;k++){
@@ -4726,7 +4764,7 @@ function mineArt(){
     }
     if(i%2===0){rect(231,363,4,71,'#e9c284');path('M235 363H278L263 375L278 387H235Z','#df2825')}else{ellipse(230,426,38,16,'#754327');for(let k=0;k<5;k++)dot(210+k*10,419-k%2*6,8,'#e5a159')}
    }
-   if(i===6)return
+   if([6,10,14].includes(i))return
    at(231,268+26*Math.sin(i*44),()=>{
     rect(-3,-131,6,113,ink)
     halo(0,5,263+5*Math.sin(time*5+i),'#ffac365f')
@@ -5978,7 +6016,7 @@ function newBelt(){
 function beltRise(u){return clamp(u-ramp,0,flaps-ramp)*.46}
 function beltTop(u){return 534+ beltRise(x)-beltRise(u)}
 function engaged(t){
- return !bagZone()||!(t.base&&!belt.center||t.home>unload&&!belt.done)
+ return (!t.casa||casaVisible(t))&&(!bagZone()||!(t.base&&!belt.center||t.home>unload&&!belt.done))
 }
 function beltEnemy(t){return t.home>feed&&t.home<ramp}
 function rideCover(fn){
@@ -6369,7 +6407,7 @@ function advanceEye(dt){
   r.u=Math.cos(a);r.v=Math.sin(a)
   sound('gaze',1.06,'eyeBeam');burst(r.ox,r.oy,red,22)
  }
- if(room===11)return jailEye(r)
+ if(room===11&&jail.releaseAge===null)return jailEye(r)
  const {ox,oy,u,v}=r
  // Intersect a forward ray with each enemy's standing hitbox.
  for(let t of targets){
@@ -6710,14 +6748,15 @@ function dropGun(){
   rect(-34,-32,68,62,ink);rect(-30,-28,60,54,'#306369');rect(-32,-29,64,7,gold)
   grenadePair();label('×3',0,23,13,white,'center')
  })
- c.shadowColor=gold;c.shadowBlur=10;if(!bag.includes(p.i))at(-15,0,()=>gun(p.i));c.shadowBlur=0
+ c.shadowColor=gold;c.shadowBlur=10;if(!bag.includes(p.i))at(-15,0,()=>p.i===7?thunderGun(!thunder.claimed||!!mag[7]):gun(p.i));c.shadowBlur=0
  let close=p===nearby();if(bag.includes(p.i)){rect(-20,-12,40,24,ink);rect(-17,-9,34,18,'#35777c');for(let j=-8;j<10;j+=8)rect(j,-6,4,12,cyan)}
- let title=p.i>=2?guns[p.i][0]:p.i?'M4':'PISTOL'
- rect(-99,-63,198,26,ink);label(bag.includes(p.i)?(p.i>=5?'CELLS':p.i===2?'12 GA':p.i===4?'ROCKET':p.i?'5.56':'9MM'):(close?'[E] TAKE ':'')+title,0,-44,16,gold,'center')
+ let title=p.i===7?'THUNDERBOLT':p.i>=2?guns[p.i][0]:p.i?'M4':'PISTOL'
+ rect(-99,-63,198,26,ink);label(bag.includes(p.i)?(p.bolts?'3 BOLTS':p.i>=5?'CELLS':p.i===2?'12 GA':p.i===4?'ROCKET':p.i?'5.56':'9MM'):(close?'[E] TAKE ':'')+title,0,-44,16,gold,'center')
  })
 }
 
 function galleryPan(){
+ if(inCasa())return jail.pan||0
  if(route!=='below'||room!==4)return 0
  const p=clamp((x-8650)/920,0,1)
  return rise*p*p*(3-2*p)
@@ -6762,6 +6801,10 @@ function underground(hud=true){
    rect(-38,-326,87,29,'#72818c');rect(-36,-323,84,6,gold)
   })
  }
+ }
+ if(route==='below'&&room===11){
+  if(jail.runner)escapedPrisoner(jail.runner)
+  drawDischarges()
  }
  dropGun()
  if(ray)beam()
@@ -6844,9 +6887,9 @@ if(s.rocket){drawRocket(s);continue}
 
 }
 
-const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before escalator','Escalator fight','Tram platform','Tram ride','Emergency stop','Track walk','Underground','Firing range','Shield guard','Track ambush','Shrine of Blucifer','Eye of Abaddon','Ventilation shaft','Restricted access','Medical wing','Containment breach','Subject 49','Luggage inspection','A Line station','Conveyor belt','Baggage claim','Union Station','Wynkoop Street','Alley shrine','McGregor Square','Guard checkpoint','Home Plate gates','Sandlot Taproom','Dugout','The diamond','Brewhouse','Hatchery','Juvenile pen','Surgery','Enclosure','Dinger Phase 2','After Dinger','Holding block']
+const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before escalator','Escalator fight','Tram platform','Tram ride','Emergency stop','Track walk','Underground','Firing range','Shield guard','Track ambush','Shrine of Blucifer','Eye of Abaddon','Ventilation shaft','Restricted access','Medical wing','Containment breach','Subject 49','Luggage inspection','A Line station','Conveyor belt','Baggage claim','Union Station','Wynkoop Street','Alley shrine','McGregor Square','Guard checkpoint','Home Plate gates','Sandlot Taproom','Dugout','The diamond','Brewhouse','Hatchery','Juvenile pen','Surgery','Enclosure','Dinger Phase 2','After Dinger','Holding block','Executioner','Mine ramp','Falls bridge','Upper plaza']
 // Sandbox first, then campaign order. Saves and retries use stable IDs.
-const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,39,40,41]
+const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,39,40,41,42,43,44,45]
 let testing=false,selection=1,testTrack=null
 function startTest(i,retry=false){
  stopOpening()
@@ -6863,6 +6906,8 @@ function startTest(i,retry=false){
  x=lengthA-92;cam=x-landing;mouse={x:1030,y:486}
  if(i===4)return
  if(i===14){travel('below');x=altar;cam=x-550;if(retry)awaken();return}
+ if(i===43||i===44||i===45)return casaStart(i,!retry)
+ if(i===42)return mineCheckpoint(!retry)
  if(i===41)return jailStart(!retry)
  if(i>=30){
   bag=(i===32||i===33)?[1,4]:[1,2];slot=0;grenades=3;shields=5;ward=cool=ripple=0;gift=true
@@ -6906,8 +6951,8 @@ function testMenu(){
  label('Choose a checkpoint',292,207,36);label('Campaign saves disabled',1140,154,17,white,'right')
  testOrder.forEach((id,i)=>{
   const title=checkpoints[id]
-  let a=292+292*(i%3),b=216+34*Math.floor(i/3)
-  rect(a,b,279,31,i===selection?gold:'#232e48')
+  let a=292+292*(i%3),b=216+29*Math.floor(i/3)
+  rect(a,b,279,28,i===selection?gold:'#232e48')
   label(String(i+1).padStart(2,'0'),a+18,b+25,17,i===selection?ink:'#95add2')
   label(title,a+51,b+25,18,i===selection?ink:white)
  })
@@ -6915,8 +6960,8 @@ function testMenu(){
 }
 function checkpointAt(){
  let a=mouse.x-292,b=mouse.y-216
- if(a<0||b<0||a>=876||b>=34*Math.ceil(testOrder.length/3)||a%292>=279||b%34>=31)return -1
- const i=Math.floor(a/292)+3*Math.floor(b/34);return i<testOrder.length?i:-1
+ if(a<0||b<0||a>=876||b>=29*Math.ceil(testOrder.length/3)||a%292>=279||b%29>=28)return -1
+ const i=Math.floor(a/292)+3*Math.floor(b/29);return i<testOrder.length?i:-1
 }
 function testKey(e){
  if((localBuild&&e.code==='Backquote')||e.code==='KeyC'||(testing&&e.code==='Escape')){
@@ -6933,7 +6978,7 @@ function testKey(e){
 // One campaign per browser origin. Playtest sessions never write to this slot.
 const saveKey='blucifer.campaign.v1'
 let playtest=false,notice='',noticeEnd=0
-const milestones=[1,2,3,4,6,7,8,9,12,13,10,14,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,41]
+const milestones=[1,2,3,4,6,7,8,9,12,13,10,14,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,41,42,43,44,45]
 function readSave(){
  try{
   let s=JSON.parse(localStorage.getItem(saveKey))
@@ -6945,7 +6990,7 @@ function readSave(){
    if(s.id===3&&s.arrival){Object.assign(s,s.arrival);s.hp=100}
    if(s.id===4&&s.rideSave)Object.assign(s,s.rideSave)
   }else if(s.version!==2)return null
-  for(let a of [s.ammo,s.mag])if(Array.isArray(a)&&a.length===5)a.push(0,0)
+  for(let a of [s.ammo,s.mag])if(Array.isArray(a)&&[5,7].includes(a.length))while(a.length<guns.length)a.push(0)
   if(!milestones.includes(s.id)||!Number.isInteger(s.hp)||s.hp<1||s.hp>100||
    !Array.isArray(s.bag)||s.bag.length>2||s.bag.some(i=>!Number.isInteger(i)||!guns[i])||
    !Number.isInteger(s.slot)||s.slot<0||s.slot>=Math.max(1,s.bag.length)||
@@ -7062,7 +7107,7 @@ unlock()
 if(home)e.preventDefault()
 if((testing||k==='KeyC'||localBuild&&k==='Backquote')&&testKey(e))return
 if(campaignKey(k))return
-if((capturing()||jailDialogue()||inLastCall())&&!["KeyM","KeyP","Escape"].includes(k))return
+if((capturing()||executing()||jailDialogue()||inLastCall())&&!["KeyM","KeyP","Escape"].includes(k))return
 if(route==='below'&&room>=8&&(k==='KeyF'||k==='Semicolon')){
  e.preventDefault()
  if(gift&&!paused&&!prayer&&!cool&&shields&&hp>0){ward=shieldDuration;cool=--shields?.8:8;sound('wardSnap',1.17)}
@@ -7120,7 +7165,7 @@ if(k=='KeyE'&&scene=='tunnel'&&!route&&!upstairs&&Math.abs(x-5570)<146&&ground&&
 if(k=='KeyE'){let p=nearby();if(p){if(scene=='tunnel'&&bag.includes(p.i))return;let old=bag.length==2?bag[slot]:null;if(old==null)slot=bag.length;bag[slot]=p.i;reload=0;if(old==null)loot.splice(loot.indexOf(p),1);else p.i=old}}
 }
 onkeyup=e=>keys[e.code]=false
-function release(){keys={};fire=false;duck=false;jump=0}
+function release(){if(thunder)thunder.hold=null;keys={};fire=false;duck=false;jump=0}
 onblur=()=>{release();paused=scene=='range'||scene=='tunnel'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopOpening();onblur()}})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
@@ -7128,11 +7173,11 @@ function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.le
 onmousemove=e=>{pointer(e);if(!testing&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
 canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(testOrder[i]);return}
 if(scene==='oracle'&&storyWaiting&&!home){playStory();return}
-if(capturing()||jailDialogue()||inLastCall()||prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else{
+if(capturing()||executing()||jailDialogue()||inLastCall()||prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else{
  if(reload&&bag[slot]===2&&mag[2]&&cd<=0&&!throwCD&&!punchTime&&!ray&&!lowPassage()){reload=0;stopReloadFX()}
- fire=true
+ boltPress();fire=true
 }}}
-onmouseup=()=>fire=false
+onmouseup=e=>{if(!e.button){boltRelease();fire=false}}
 let lastWheel=-Infinity,wheelDirection=0
 canvas.addEventListener('wheel',e=>{
  if(e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return
@@ -7151,6 +7196,7 @@ const cover=coverParts()
  if(prayer)return
  if(route==='below'&&room>=8){
   if(room===11){
+   if(thunderTick(dt))return
    if(jail.fade){jail.fade=Math.max(0,jail.fade-dt*.62);time+=dt;return}
    if(jailDialogue()){jail.call+=dt;time+=dt;return}
   }
@@ -7205,7 +7251,7 @@ let move=+(!!(keys.KeyD||keys.ArrowRight))-+(!!(keys.KeyA||keys.ArrowLeft))
 if(route==='station'&&elapsed<.41&&!move&&!duck)move=.62
 if(dodgeTime)v=rollDir*700
 else if(knockdown>0)v=knockDir*(room===10?1120:320)*Math.max(0,(knockdown-.4)/.32)
-else v+=clamp(move*(lowPassage()?205:duck?150:355)-v,-dt*3300,dt*3300)
+else v+=clamp(move*(lowPassage()?205:duck?150:thunder.hold!=null?155:355)-v,-dt*3300,dt*3300)
 if(jump>0&&ground&&!dodgeTime){
  const vault=route==='below'&&room===10&&['stagger','stun'].includes(targets[0].action)&&y===642
  vy=vault?-1200:-930;duck=ground=false;jump=0}jump-=dt
@@ -7247,6 +7293,7 @@ if(route==='below'&&room===10&&targets[0].action==='approach'&&x>=-15&&x<144&&y>
 if(route==='below'&&room===8)for(const [u,h] of escapes)if(prev<=h&&y>=h&&vy>=0&&Math.abs(x-u)<148){y=h;ground=true}
 for(const [l,r,h] of cover)if(prev<=h&&y>=h&&x>l-24&&x<r+24){y=h;ground=true}
 if(upstairs&&prev<=deck&&y>=deck&&bridges.some(([a,b])=>x>=a&&x<=b)){y=deck;ground=true}
+if(inCasa()){if(prev>crest+4&&x>18740)x=18740;casaLand(prev)}
 if(y>=footing()||route==='below'&&(room===4&&x>=stairStart||room===8&&x>=13500)&&vy>=0&&y>=footing()-3){y=footing();ground=true}if(ground)vy=0
 const sliding=lowPassage(),cadence=sliding?.68:1,offset=sliding?.5:0
 let phase=Math.floor(walk*cadence/Math.PI+offset);walk+=Math.abs(v)*dt*.033
@@ -7278,7 +7325,7 @@ else ammo[p.i-5]+=[45,60,18,16,4][p.i-5];p.t=12;burst(p.x,610,cyan,14)}}
 let i=bag[slot],g=guns[i]
 if(reload>0)advanceReload(i,dt)
 if(punchTime)strike(dt)
-if(i!=null&&fire&&!dodgeTime&&!knockdown&&!lowPassage()&&!ray&&!punchTime&&!throwCD&&!reload&&cd<=0){
+if(i!=null&&i!==7&&fire&&!dodgeTime&&!knockdown&&!lowPassage()&&!ray&&!punchTime&&!throwCD&&!reload&&cd<=0){
 if(!mag[i])load()
 else{sound(i);mag[i]--;cd=g[2];flash=1
 const [dir,a]=aim(),muzzle=gunPoint(dir,a,barrelLength[i],boreY)
@@ -7322,7 +7369,7 @@ if(s.frag){
   s.x=gate.x-39;bounce(s,s.u,true);s.u*=-.6
  }
  if(s.x<5||s.x>worldWidth()-5){bounce(s,s.u,true);s.u*=-.6;s.x=clamp(s.x,5,worldWidth()-5)}
- let top=bagZone()&&belt.center&&!belt.done?beltTop(s.x)-6:route==="below"&&room===8?bridgeFloor(s.x)-6:route==="below"&&room===4?636-elevation(s.x):636
+ let top=inCasa()?casaFloor(s.x)-6:bagZone()&&belt.center&&!belt.done?beltTop(s.x)-6:route==="below"&&room===8?bridgeFloor(s.x)-6:route==="below"&&room===4?636-elevation(s.x):636
  for(const [l,r,h] of cover)if(s.x>l-6&&s.x<r+6&&s.y>h-6){
  if(prev<=h-6)top=Math.min(top,h-6);else{s.x=s.u>0?l-6:r+6;bounce(s,s.u,true);s.u*=-.55}}
  if(s.y>=top){bounce(s,s.v);s.y=top;s.v*=-.46;s.u*=.73}
@@ -7339,8 +7386,8 @@ return true
 })
 function clearShot(s){
 if(scene=='tunnel'&&!(route==='below'&&room===10)&&!s.enemy&&!s.friendly&&(s.x<cam||s.x>cam+1440))return false
-if(s.x<(route==='below'&&room===10?-1440:0)||s.x>worldWidth()||s.y<0)return false
-if(s.y>(route==='below'&&room===8?bridgeFloor(s.x):route==='stairs'?810:route==='below'&&room===4?642-elevation(s.x):642)||cover.some(([l,r,h])=>s.x>=l&&s.x<=r&&s.y>=h)){if(s.rocket)return explode(s);psiImpact(s);if(!s.enemy)sound('ricochet',.7);burst(s.x,s.y,gold,4);return false}
+if(s.x<(route==='below'&&room===10?-1440:0)||s.x>worldWidth()||s.y< -galleryPan())return false
+if(s.y>(inCasa()?casaFloor(s.x):route==='below'&&room===8?bridgeFloor(s.x):route==='stairs'?810:route==='below'&&room===4?642-elevation(s.x):642)||cover.some(([l,r,h])=>s.x>=l&&s.x<=r&&s.y>=h)){if(s.rocket)return explode(s);psiImpact(s);if(!s.enemy)sound('ricochet',.7);burst(s.x,s.y,gold,4);return false}
 if(bagZone()&&belt.center&&!belt.done){
  let shield=false
  rideCover(u=>{if(Math.abs(s.x-u)<57&&s.y>beltTop(u)-101&&s.y<beltTop(u))shield=true})
