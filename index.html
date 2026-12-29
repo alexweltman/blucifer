@@ -5,6 +5,7 @@
 <script src="world-sfx.js"></script>
 <script src="reaction-sfx.js"></script>
 <script src="thunder-sfx.js"></script>
+<script src="score.js"></script>
 <script src="casa.js"></script>
 <script src="thunder.js"></script>
 <script>
@@ -7166,7 +7167,7 @@ if(k=='KeyE'){let p=nearby();if(p){if(scene=='tunnel'&&bag.includes(p.i))return;
 }
 onkeyup=e=>keys[e.code]=false
 function release(){if(thunder)thunder.hold=null;keys={};fire=false;duck=false;jump=0}
-onblur=()=>{release();paused=scene=='range'||scene=='tunnel'}
+onblur=()=>{release();paused=scene=='range'||scene=='tunnel';syncScore(0)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopOpening();onblur()}})
 canvas.oncontextmenu=e=>{e.preventDefault();release()}
 function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.left)*1440/b.width;mouse.y=(e.clientY-b.top)*810/b.height}
@@ -7492,7 +7493,7 @@ if(paused||hp<=0){rect(0,0,1440,810,'#090e20bc');label(hp<=0?'DOWN  //  T TO RES
 }
 let last=performance.now()
 function frame(now){if(!reload&&reloadSource)stopReloadFX();let dt=Math.min(.05,(now-last)/1000);last=now;
-syncTramAudio();syncDroneBuzz();syncMachinery();syncPowers();syncTombMusic(dt)
+syncTramAudio();syncDroneBuzz();syncMachinery();syncPowers();syncTombMusic(dt);syncScore(dt)
 if(scene!=='oracle'||testing||home)gospelAudio?.pause()
 if(scene!=='bolt'||testing||home||document.hidden)strikeAudio?.pause()
 if(scene==='bolt'&&document.hidden)dt=0
