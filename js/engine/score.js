@@ -36,7 +36,7 @@ function requestCue(name){
  if(cue.requested)return
  cue.requested=true
  const script=document.createElement('script')
- script.src='music-'+name+'.js'
+ script.src='audio/music/'+name+'.js'
  script.onload=()=>script.remove()
  script.onerror=()=>{cue.failed=true;script.remove()}
  document.head.appendChild(script)
