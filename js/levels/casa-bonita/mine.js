@@ -51,13 +51,7 @@ function mineArt(){
     if(i%2===0){rect(231,363,4,71,'#e9c284');path('M235 363H278L263 375L278 387H235Z','#df2825')}else{ellipse(230,426,38,16,'#754327');for(let k=0;k<5;k++)dot(210+k*10,419-k%2*6,8,'#e5a159')}
    }
    if([6,10,14].includes(i))return
-   at(231,268+26*Math.sin(i*44),()=>{
-    rect(-3,-131,6,113,ink)
-    halo(0,5,263+5*Math.sin(time*5+i),'#ffac365f')
-    rect(-22,-32,44,65,ink);fixture(0,-18,28,'#ffec9f')
-    rect(-13,-12,26,37,'#fff4c6');rect(-26,28,52,7,'#281925')
-    path('M-26 -27L-10 -47H10L26 -27Z','#332222',ink,3)
-   })
+   mineLantern(231,268+26*Math.sin(i*44),i)
   })
  }
  for(let u=4410;u<6250;u+=80)path('M'+u+' 647h31v43h-31Z','#39231f',ink,3)
@@ -74,5 +68,15 @@ function mineArt(){
   for(let i=0;i<3;i++)rect(-139+i*12,-120+i*39,278-i*24,5,'#40242a')
   for(let u of [-93,93]){rect(u-10,-144,20,145,'#30303b');for(let j=0;j<3;j++)dot(u,-128+j*54,5,'#a38965')}
   rect(-174,-154,348,19,'#302b34')
+ })
+}
+
+function mineLantern(u,b,i){
+ at(u,b,()=>{
+  rect(-3,-131,6,113,ink)
+  halo(0,5,263+5*Math.sin(time*5+i),'#ffac365f')
+  rect(-22,-32,44,65,ink);fixture(0,-18,28,'#ffec9f')
+  rect(-13,-12,26,37,'#fff4c6');rect(-26,28,52,7,'#281925')
+  path('M-26 -27L-10 -47H10L26 -27Z','#332222',ink,3)
  })
 }

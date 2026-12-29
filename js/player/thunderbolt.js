@@ -63,7 +63,8 @@ function strikeBolt(m,t,branch=false){
  arcShot(m,t,branch)
  if(t.boss){damage(t,220);return}
  labDamage(t,t.h+t.barrier+150,false,true)
- score++;electrocute(t)
+ score++
+ if(t.kind!=='drone')electrocute(t)
 }
 function electrocute(t){
  t.bones=.001;t.h=0;t.t=Infinity
@@ -224,11 +225,6 @@ function skeleton(t){
 
 function thunderUI(){
  if(executing())return
- const elite=jail.elite?.alert?jail.elite:jail.hunter
- if(elite?.h>0&&elite.x<cam+1440){
-  panel(720,52,440,'EXECUTIONER',gold)
-  rect(506,100,428,9,ink);rect(509,101,422*elite.h/elite.max,6,red)
- }
  if(bag[slot]!==7)return
  const p=reload?thunder.turn/thunder.duration:(thunder.hold||0)/chargeSeconds
  rect(24,122,245,42,ink)

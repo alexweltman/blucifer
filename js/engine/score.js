@@ -57,10 +57,12 @@ function syncScore(dt){
  if(scene==='tunnel'&&lifting>0&&!muted)requestCue('terminal')
  const inside=scene==='tunnel'&&(terminal||inCasa())&&!home&&hp>0
  const active=inside&&!paused&&!testing&&!muted&&!document.hidden
- const name=terminal?'terminal':x<6000?'cell':x<23000?'plaza':'cavern'
+ // Allow a little over a second at full speed for the ramp crossfade.
+ const rampCue=12200-430
+ const name=terminal?'terminal':x<rampCue?'cell':jail?.inCave?'cavern':'plaza'
  if(active){
   requestCue(name)
-  if(!terminal&&x>4650&&x<6000)requestCue('plaza')
+  if(!terminal&&x>10700&&x<rampCue)requestCue('plaza')
   if(!terminal&&x>21600)requestCue('cavern')
  }
  for(const [key,cue] of Object.entries(levelScore)){
@@ -77,7 +79,7 @@ function syncScore(dt){
   if(!cue.source)continue
   if(!selected&&!levelScore[name].buffer&&!levelScore[name].failed)continue
   const target=selected?(activePA?.28:1):0
-  const speed=activePA?3:terminal?5:name==='cavern'?.85:.48
+  const speed=activePA?3:terminal?5:name==='cavern'?.85:x>=rampCue&&x<12200?.95:.48
   cue.level+=clamp(target-cue.level,-dt*speed,dt*speed)
   cue.gain.gain.setTargetAtTime(cue.volume*Math.sin(cue.level*Math.PI/2),audio.currentTime,.035)
   if(!selected&&cue.level===0)stopCue(cue,false)

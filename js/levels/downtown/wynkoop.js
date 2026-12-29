@@ -10,27 +10,19 @@ let rotor
 function syncDroneBuzz(){
  if(!audio)return
  let near=0
- if(!muted&&!paused&&!testing&&!home&&!prayer&&hp>0&&route==='below'&&(room===8||room===9)&&!hallExit)
-  for(const t of targets)if(t.kind==='drone'&&t.h>0&&(room===9?!behindShutter(t.home):cityZone(t.home)===cityZone(x)))
+ if(!muted&&!paused&&!testing&&!home&&!prayer&&hp>0&&route==='below'&&(room===8||room===9||inCasa())&&!hallExit)
+  for(const t of targets)if(t.kind==='drone'&&t.h>0&&(t.casa?Math.abs(t.y-y)<520:room===9?!behindShutter(t.home):cityZone(t.home)===cityZone(x)))
    near=Math.max(near,1-Math.abs(t.x-x)/950)
- const now=audio.currentTime
  if(!near){
-  if(rotor){
-   rotor.gain.gain.setTargetAtTime(0,now,.012)
-   for(const o of rotor.motors)o.stop(now+.08)
-   rotor=null
-  }
+  if(rotor)fadeFX(rotor)
+  rotor=null
   return
  }
- if(!rotor){
-  const gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination)
-  const motors=[0,1].map(i=>{
-   const o=audio.createOscillator();o.type=i?'triangle':'sawtooth';o.connect(gain);o.start();return o
-  })
-  rotor={gain,motors}
- }
- rotor.gain.gain.setTargetAtTime(.039*near,now,.045)
- rotor.motors.forEach((o,i)=>o.frequency.setTargetAtTime(119+7*i+32*near+6*Math.sin(time*8+i),now,.025))
+ if(!rotor)rotor=sampleFX('rotor',1,'rotor',true)
+ if(!rotor)return
+ const now=audio.currentTime
+ rotor.gain.gain.setTargetAtTime(.49*Math.sqrt(near),now,.055)
+ rotor.src.playbackRate.setTargetAtTime(.87+.14*near+.02*Math.sin(time*6),now,.04)
 }
 function northTowers(){
  for(let i=0;i<10;i++)at(i*238-cam*.18,0,()=>{

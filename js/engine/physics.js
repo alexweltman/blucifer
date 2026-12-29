@@ -67,6 +67,7 @@ if(route==='below'&&room===7){
  if(x>=plazaEnd&&x<platformStart)v=0
  else if(x>=platformStart)v=Math.max(v,(platformStart-x)/dt)
 }
+if(inCasa()&&jail.entering){v=335;duck=false}
 const enteringDuct=route==='below'&&(!duck||ray||throwCD>0||punchTime>0)&&!lowPassage()
 x=clamp(x+v*dt,route==='below'&&room===10?(targets[0].action==='approach'?-1100:165):route==='below'&&visited[room-1]?-2:28,scene=='tunnel'?(route?(route==='tracks'?holeX-60:route==='station'?landing+platformWidth-40:route==='below'?(room<7&&opening===1?naveWidth+2:naveWidth-(room===10?165:room===7?50:155)):1400):upstairs?(cleared?lengthA:lengthA-36):5720):2850)
 if(enteringDuct){

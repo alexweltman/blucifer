@@ -6,10 +6,15 @@ function agentStep(t,dt){
   if(x>12850&&t.x>13375)t.x-=dt*86
   return
  }
+ if(t.kind==='drone'&&t.h<=0){
+  t.fall=Math.min(1,t.fall+dt/.6)
+  if(t.fall<1&&Math.random()<dt*32)burst(t.x,t.y+(droneFloor(t)-t.y)*t.fall**2,gold,2)
+  return
+ }
  if(t.h<=0){t.fall=Math.min(1,t.fall+dt*(t.boss?1.4:t.collapse===1?1/staggerDuration:3.5));t.kick=t.stride=t.flash=0;return}
  if(room===11&&t===targets[0])return jailGuard(t,dt)
  if(t.summit)return summitTick(t,dt)
- if(t.casa&&!casaVisible(t))return
+ if(t.casa&&t.kind!=='drone'&&!casaVisible(t))return
  if(t.executioner)return executionTick(t,dt)
  t.kick=Math.max(0,t.kick-dt*4.9);t.push=Math.max(0,t.push-dt)
  if(room===4&&rupture<2.55){
@@ -26,6 +31,7 @@ function agentStep(t,dt){
   if(behindShutter(t.home))return
   if(engageGuard(t,dt))return
  }
+ if(t.casa&&t.kind==='drone')return cityEnemy(t,dt)
  if(room===9&&['drone','agent'].includes(t.kind))return cityEnemy(t,dt)
  if(room===8){
   if(safeCity(x)||cityZone(x)!==cityZone(t.home)){t.alert=false;return}
@@ -64,6 +70,12 @@ function agentStep(t,dt){
  if(room===7&&distance>720)return
  if(t.kind==='grey'&&distance>820){t.alert=false;return}
  if(!t.base&&!t.chasing&&['scientist','enforcer','royal','worker'].includes(t.kind))patrol(t,dt,distance)
+ // Hold fire when the line from the muzzle to the player crosses a cart.
+ if(t.casa&&cartCover.some(([l,r,h])=>{
+  const edge=t.dir>0?l:r
+  if((edge-t.x)*t.dir<=0||(tx-edge)*t.dir<0)return false
+  return t.y+(ty-t.y)*(edge-t.x)/(tx-t.x)>=h
+ }))return
  if((t.next-=dt)>0)return
  const auto=['enforcer','royal','swat'].includes(t.kind),orb=t.kind==='grey'
  t.kick=1

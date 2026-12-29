@@ -15,6 +15,10 @@ function labDamage(t,d,eye=false,other=false,bullet=false){
  }
  t.h-=d;t.stun=.09;if(d>0&&!other)reactToDamage(t,bullet)
  if(t.h>0)return
+ if(t.kind==='drone'){
+  sound('rotorCrash',1.45)
+  burst(t.x,t.y,gold,22)
+ }
  if(t.kind==='calf')sound('calfDeath',.83)
  t.t=Infinity;t.fall=0;t.dip=t.sway=t.spin=t.slam=t.stun=t.wind=t.flash=t.stride=t.kick=t.push=t.barrier=t.a=0;t.alert=false
  burst(t.x,t.y,t.team===2?'#d486fd':'#85ff97',t.boss?64:18)
@@ -27,7 +31,7 @@ function labDamage(t,d,eye=false,other=false,bullet=false){
  }
  if(t.boss){sound('boom');for(let s of shots)if(s.enemy)s.spent=true;spawnBlast(t.x,t.y);return}
  if(t.summit)loot.push({x:t.x,base:t.base,i:7,bolts:3,t:0})
- else if(t.casa&&t.base===casaFloor(t.x)&&!other)loot.push({x:t.x,base:t.base,i:t.kind==='royal'?6:1,t:0})
+ else if(t.casa&&t.kind!=="drone"&&t.base===casaFloor(t.x)&&!other)loot.push({x:t.x,base:t.base,i:t.kind==='royal'?6:1,t:0})
  let id=t.executioner?7:({agent:1,worker:0,tsa:0,security:0,swat:1,scientist:5,enforcer:1,royal:6})[t.kind]
  if(id!=null&&!other&&!t.base&&(!t.chasing||belt.done))loot.push({x:t.x,i:id,t:0})
 }

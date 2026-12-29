@@ -1,9 +1,13 @@
-function dropGun(){
- for(let p of loot)at(p.x,(p.base||642)-27+Math.sin(time*4)*3-(p.cache?clamp(x-plazaEnd,0,rideDistance)*slope:0),()=>{
- if(p.frags)at(-127,-4,()=>{
+function grenadeCrate(){
   rect(-34,-32,68,62,ink);rect(-30,-28,60,54,'#306369');rect(-32,-29,64,7,gold)
   grenadePair();label('×3',0,23,13,white,'center')
- })
+}
+function dropGun(){
+ if(inCasa())for(const crate of jail.grenadeCrates){
+  if(crate.frags)at(crate.x,crate.base-30,grenadeCrate)
+ }
+ for(let p of loot)at(p.x,(p.base||642)-27+Math.sin(time*4)*3-(p.cache?clamp(x-plazaEnd,0,rideDistance)*slope:0),()=>{
+ if(p.frags)at(-127,-4,grenadeCrate)
  c.shadowColor=gold;c.shadowBlur=10;if(!bag.includes(p.i))at(-15,0,()=>p.i===7?thunderGun(!thunder.claimed||!!mag[7]):gun(p.i));c.shadowBlur=0
  let close=p===nearby();if(bag.includes(p.i)){rect(-20,-12,40,24,ink);rect(-17,-9,34,18,'#35777c');for(let j=-8;j<10;j+=8)rect(j,-6,4,12,cyan)}
  let title=p.i===7?'THUNDERBOLT':p.i>=2?guns[p.i][0]:p.i?'M4':'PISTOL'

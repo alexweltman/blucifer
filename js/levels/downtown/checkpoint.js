@@ -1,6 +1,7 @@
 // Collision volumes share the painted bumper and roof offsets.
 let streetCover=[]
 function coverParts(){
+ if(inCasa())return cartCover
  return route==='below'&&room===8?streetCover:boxes.map(b=>[b,b+124,538])
 }
 let shields=5

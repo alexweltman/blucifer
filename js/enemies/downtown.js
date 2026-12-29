@@ -5,8 +5,8 @@ function cityEnemy(t,dt){
   t.x=t.home+116*Math.sin(time*2.24+t.phase)
   t.y=Math.min(t.y+dt*295,157+57*Math.sin(time*3.1+t.phase))
   if(t.y<65)return
- }else if(drone){t.x=t.home+100*Math.sin(time*2.24);t.y=310+58*Math.sin(time*3.78+t.phase)}
- t.alert=Math.abs(x-t.x)<870&&t.x>cam&&t.x<cam+1440
+ }else if(drone){t.x=t.home+100*Math.sin(time*2.24);t.y=(t.casa?t.base-290:310)+58*Math.sin(time*3.78+t.phase)}
+ t.alert=(!t.casa||casaVisible(t))&&Math.abs(x-t.x)<870&&t.x>cam&&t.x<cam+1440
  if(!t.alert)return
  if(t.launcher){
   if(t.next>.45)t.a=Math.atan2(y-77-t.y,Math.abs(x-t.x))
@@ -23,10 +23,11 @@ function cityEnemy(t,dt){
  t.flash=.1;t.burst=(t.burst+1)%(t.raid?2:3);t.next=sniper?2.2:t.raid?(t.burst===1?.2:2.1):t.burst?.15:1.65
  sound(enemyWeapon(t))
 }
+function droneFloor(t){return (t.casa?t.base:bridgeFloor(t.x))-20}
 function cityActor(t){
  if(t.kind==='drone'){
-  at(t.x,t.y+(bridgeFloor(t.x)-20-t.y)*t.fall,()=>{
-   c.rotate(t.fall*2.9)
+  at(t.x,t.y+(droneFloor(t)-t.y)*t.fall**2,()=>{
+   c.rotate(t.fall*(2.9+Math.PI*2))
    for(let d of [-1,1]){
     rect(d*37-26,-12,52,9,ink)
     rect(d*40-34,-20,68,4,'#63778e')

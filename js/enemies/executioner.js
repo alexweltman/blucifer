@@ -17,7 +17,7 @@ function mineWalk(dt){
   reachCheckpoint(42)
  }
  if(jail.hunter?.h>0)x=clamp(x,7030,jail.hunter.x-85)
- if(x>8980&&!jail.patrol){
+ if(x>8500&&!jail.patrol){
   jail.patrol=true
   for(const [u,k] of [[9610,'agent'],[9780,'enforcer'],[9920,'agent']]){
    const o=newFoe([u,k],1);o.next=2.6;o.team=1;targets.push(o)
@@ -101,21 +101,7 @@ function executionArmor(t){
 function escapedPrisoner(t){
  if(t.bones&&skeleton(t))return
  at(t.x,642,()=>{
-  const stride=Math.sin(time*18)
-  c.scale(-1,1)
-  for(const d of [-1,1]){
-   const line='M0 -68L'+(8+d*stride*31)+' -42L'+(d*stride*45-8)+' -9'
-   path(line,null,ink,23);path(line,null,'#504353',16)
-  }
-  at(0,-70,()=>{
-   c.rotate(.28)
-   path('M-23 4L-29 -56L0 -65L27 -58L18 5Z','#a9a399',ink,4)
-   ellipse(0,-81,22,26,ink);ellipse(3,-80,19,21,'#b67655')
-   rect(9,-86,11,4,white);ellipse(14,-71,5,6,ink)
-   for(const d of [-1,1]){
-    const arm='M0 -47L'+(33*d*stride)+' -22l24 -21'
-    path(arm,null,ink,18);path(arm,null,'#b67655',11)
-   }
-  })
+  c.scale(-1.07,1.07)
+  detainee(3,false,true)
  })
 }

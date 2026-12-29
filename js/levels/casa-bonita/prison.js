@@ -5,7 +5,7 @@ let jail
 function jailStart(save){
  resetThunder()
  roomEntry(11)
- jail={fade:1,releaseAge:null,open:0,shutter:0,call:-1}
+ jail={grenadeCrates:[{x:10930,base:642,frags:3},{x:19150,base:crest,frags:3}],fade:1,releaseAge:null,open:0,shutter:0,call:-1}
  hp=100;bag=[];slot=grenades=ward=cool=knockdown=dodgeTime=intro=hallExit=0
  mag.fill(0);ammo.fill(0);gift=true;shields=5;charge=capacity
  x=380;mouse={x:710,y:480}
@@ -56,8 +56,15 @@ function jailWalk(dt){
  if(guard.h>0)x=Math.min(x,742,guard.x-65)
  if(jail.shutter<1)x=Math.min(x,mineGate-65)
  if(x>3170&&ground&&jail.call<0){jail.call=0;release();v=0}
+ for(const crate of jail.grenadeCrates){
+  if(crate.frags&&Math.abs(x-crate.x)<60&&Math.abs(y-crate.base)<62)collectFrags(crate)
+ }
  mineWalk(dt)
  if(x>10000)casaWalk(dt)
+ if(!jail.inCave)x=Math.min(x,23145)
+ else if(jail.entering){
+  if(x>=23260)jail.entering=false
+ }else if(x<22980)jail.inCave=false
  cam=clamp(x-510,0,mineGate-1440+(naveWidth-mineGate)*jail.shutter)
 }
 function jailDialogue(){
@@ -65,6 +72,7 @@ function jailDialogue(){
 }
 function jailUI(){
  thunderUI()
+ if(atSkull())panel(720,669,400,'[E]   Enter cave',gold)
  if(!bag.length&&nearby())panel(720,669,370,'[E]   Take handgun',gold)
  else if(!jail.shutter&&x>mineGate-245)panel(720,669,390,'[E]   Raise the gate',gold)
  if(jailDialogue()){
@@ -77,7 +85,7 @@ function halo(u,b,r,color){
  g.addColorStop(0,color);g.addColorStop(1,'transparent')
  rect(u-r,b-r,2*r,2*r,g)
 }
-function detainee(j,player){
+function detainee(j,player,running=false){
  const id=player?4+j:j,call=id===5&&jailDialogue()
  const skin=['#b67753','#85503b','#efb382','#d4a07a','#9e5a39','#75412e','#d79260'][id]
  const hair=['#312133','#211d28','#a64529','#cad0cb','#251b25','#241d2a','#532e24'][id]
@@ -92,16 +100,18 @@ function detainee(j,player){
  ellipse(0,-2,63,7,'#080c1c88')
  if(sit){rect(-69,-52,138,12,'#82604a');rect(-63,-40,9,40,ink);rect(55,-40,9,40,ink)}
  for(const d of [-1,1]){
-  const foot=d*spread,knee=foot*(sit?1.35:.72)
-  limb('M'+d*12+' '+hip+'L'+knee+' '+(sit?-56:-49)+'L'+foot+' -12',pant,player?24:18)
+  const stride=Math.sin(time*17)*d
+  const foot=running?stride*45: d*spread,knee=running?foot*.7+17:foot*(sit?1.35:.72)
+  const lift=running?Math.max(0,-d*Math.cos(time*17))*27:0
+  limb('M'+d*12+' '+hip+'L'+knee+' '+((sit?-56:-49)-lift*.6)+'L'+foot+' '+(-12-lift),pant,player?24:18)
   if(player)limb('M'+knee+' -43L'+foot+' -14','#172c51',17)
-  at(foot,-3,()=>{
+  at(foot,-3-lift,()=>{
    c.scale(d,1);path('M-10 0V-13H9L25 -6V0Z',ink)
    rect(-8,-3,31,3,player?white:'#6c6470')
   })
  }
- c.translate(0,hip+2*b)
- c.rotate([-.06,.14,.07,-.09,.03,-.05,-.14][id]+.023*b)
+ c.translate(0,hip+(running?-6*Math.abs(Math.sin(time*17)):2*b))
+ c.rotate(running?.24:[-.06,.14,.07,-.09,.03,-.05,-.14][id]+.023*b)
  const wide=player?42:29
  if(woman)path('M-24 -108Q-1 -139 21 -105L33 -61L-37 -57Z',hair,ink,4)
  rect(-11,-91,22,30,skin)
@@ -120,7 +130,7 @@ function detainee(j,player){
  }
  at(0,player?-95:-91,()=>{
   c.rotate((sit?.22:id===3?-.13:0)+look*.1)
-  c.scale(id===2||id===3||id===5||id===6?-1:1,1)
+  c.scale(running?1:id===2||id===3||id===5||id===6?-1:1,1)
   path('M-19 -16L-9 -25L14 -22L21 -10L20 0L26 6L20 8L17 21L4 24L-16 13Z',skin,ink,3)
   path('M-18 -8L-3 -13L-7 6L3 22L-16 13Z','#33162c44')
   if(id===4||id===6||id===1)path('M-16 -3L-3 9L14 12L20 8L17 23L4 27L-14 15Z',hair)
@@ -131,7 +141,8 @@ function detainee(j,player){
   path('M3 -7L16 -4',null,ink,3)
   if(b<.975){rect(6,-2,10,4,white);rect(11,-2,5,5,ink)}
   if(id===1||id===3)path('M-12 -2H20L17 6H4L2 -2',null,ink,2)
-  if(call)ellipse(12,14,7,4+3*Math.sin(time*26),ink)
+  if(running)ellipse(12,14,5,6,ink)
+  else if(call)ellipse(12,14,7,4+3*Math.sin(time*26),ink)
   else path('M8 15L15 13L18 14',null,ink,2)
  })
  // Each pair describes the elbow and hand relative to the waist.
@@ -144,6 +155,10 @@ function detainee(j,player){
   call?[[-73,-56,-104,-79+b*12],[64,-41,68,-88+9*b]]:[[-55,-24,-20,-8],[58,-41,52,-73+b*5]],
   [[-59,-4,-27,12],[55,-5,17,10+4*b]]
  ]
+ if(running)poses[id]=[-1,1].map(d=>{
+  const swing=-d*Math.sin(time*17)
+  return [34*swing-6,-20-10*swing,48*swing+19,-33-34*swing]
+ })
  poses[id].forEach(([ex,ey,hx,hy],k)=>{
   const sx=k?wide:-wide,sy=player?-57:-52
   limb('M'+sx+' '+sy+'L'+ex+' '+ey+'L'+hx+' '+hy,player?skin:cloth,player?19:15)

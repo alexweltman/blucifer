@@ -2,6 +2,7 @@ function exitX(){return room===2&&!doorOpen?3120:naveWidth}
 function atExit(){if(room===7)return Math.abs(x-nearestDoor())<125&&ground;return x>exitX()-312&&ground}
 function canExit(){if(room===6)return belt.done&&targets.every(t=>t.h<=0||t.home<unload&&!t.chasing);if(room===7)return doorTime>=21&&!targets.some(t=>t.fromTrain&&t.h>0);return (room!==0||blessing)&&targets.every(t=>t.h<=0)}
 function labInteract(){
+ if(inCasa()&&atSkull()){jail.inCave=true;jail.entering=true;sound('step');return}
  if(room===11&&ground&&x>mineGate-245&&!jail.shutter){jail.shutter=.001;sound('doors');return}
  if(room===8&&atHomePlate()&&gateClear()){parkStart(30,true);return}
  if(room===9&&ground){

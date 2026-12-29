@@ -12,7 +12,7 @@ function casaStart(id,save){
  bag=[2,7];mag[7]=1;ammo[7]=2;thunder.claimed=true
  x=10760;y=642;cam=x-510
  if(id>=44){
-  jail.hall=jail.mid=true;x=ledges[4].u;y=ledges[4].b
+  jail.hall=true;x=17918;y=382
   if(id===45){jail.sentry=true;x=18930;y=crest}
   jail.pan=595-y;cam=x-510
  }
@@ -24,9 +24,9 @@ function casaLand(prev){
  for(const [i,l] of ledges.entries()){
   const onTop=i===11&&x>=18189
   if((!onTop&&Math.abs(x-l.u)>l.w/2+9)||prev>l.b||y<l.b||jail.cracks?.[i]>1)continue
-  ground=true;y=l.b
+  ground=true;y=l.b;jail.stone=l
   if(l.loose){jail.cracks??={};jail.cracks[i]??=.001}
-  if(i===4&&!jail.mid){jail.mid=true;jail.casaID=44;reachCheckpoint(44)}
+
  }
 }
 function casaFoes(list){
@@ -36,12 +36,14 @@ function casaWalk(dt){
  if(x>=10760&&!jail.casaID){jail.casaID=43;reachCheckpoint(43)}
  if(x>11900&&!jail.hall){
   jail.hall=true
-  casaFoes([[13020,161],[13720,382],[14220,161],[15190,382,'royal'],[15800,161],[16670,382],[17210,161,'royal']])
+  casaFoes([[13020,161],[13720,382],[14220,161],[15190,382,'royal'],[15800,161],[16360,382],[17210,161,'royal']])
+  casaFoes([13450,14980,16140,17020].map(u=>[u,382,"drone"]))
   for(const u of [14470,17520])supplies.push({...provisions(u),base:382})
   loot.push({x:14880,base:382,i:2,t:0})
  }
  if(x>17800&&!jail.sentry){
   jail.sentry=true
+  jail.casaID=44;reachCheckpoint(44)
   const l=ledges[6]
   casaFoes([[l.u+56,l.b]])
   jail.elite=Object.assign(newFoe([18640,'enforcer',crest],0),{casa:true,summit:true,executioner:true,h:300,max:300,state:'ready',turn:0,duration:3})
@@ -51,6 +53,7 @@ function casaWalk(dt){
  if(x>=18800&&!jail.plaza){
   jail.plaza=true
   casaFoes([[19830,crest],[20340,crest-218],[21080,crest,'royal'],[22040,crest-218],[22500,crest]])
+  casaFoes([20100,21360,22340].map(u=>[u,crest,"drone"]))
   for(const u of [19400,21650])supplies.push({...provisions(u),base:crest})
  }
  for(const k in jail.cracks){
@@ -60,7 +63,7 @@ function casaWalk(dt){
  }
  if(x>18020&&y>=539){
   burst(x,521,cyan,26);sound('brake',.25)
-  x=jail.mid?18125:17918;y=jail.mid?ledges[4].b:382
+  jail.stone=null;x=17918;y=382
   v=vy=0;ground=true
  }
  const target=642-casaFloor(Math.min(18020,x))+(x>17500?clamp(350-y,0,1538):0)
@@ -68,8 +71,8 @@ function casaWalk(dt){
 }
 function summitTick(t,dt){
  t.kick=Math.max(0,t.kick-5*dt);t.stun=Math.max(0,t.stun-dt)
- t.alert=casaVisible(t)&&y<crest+405
- if(!t.alert){t.state='ready';t.a=0;return}
+ t.alert=x>18020&&x<19300&&y<=252&&(!!jail.stone||ground)
+ if(!t.alert){t.state='ready';t.turn=t.a=0;return}
  t.dir=x<t.x?-1:1
  if(t.state==='crank'){
   windCrank(t,dt)
@@ -77,15 +80,21 @@ function summitTick(t,dt){
   return
  }
  if(t.state==='ready'){t.state='aim';t.next=t.wind=1.68}
- if(t.next>.42){
-  t.lockX=x;t.lockY=y-95
-  t.a=Math.atan2(t.lockY-t.y-6,Math.max(1,Math.abs(x-t.x)-40))
+ // Track the last occupied stone, then commit before the shot.
+ if(t.next>.58){
+  const rock=jail.stone
+  t.lockX=ground||!rock||rock.b===crest?x:clamp(x,rock.u-rock.w/2,rock.u+rock.w/2)
+  t.lockY=ground?y:rock?.b??crest
+  t.stone=t.lockY>crest
+  t.a=Math.atan2(t.lockY-t.y-6,Math.max(1,Math.abs(t.lockX-t.x)-40))
  }
  if((t.next-=dt)>0)return
  const m={x:t.x+t.dir*(40+105*Math.cos(t.a)+12*Math.sin(t.a)),y:t.y+6+105*Math.sin(t.a)-12*Math.cos(t.a)}
- const blocked=ward>0,hit=Math.abs(t.lockX-x)<45&&t.lockY>=y-(duck?91:175)&&t.lockY<=y
- const end=blocked?{x:x-t.dir*wardRadius(),y:y-95}:{x:t.lockX,y:t.lockY}
+ const hit=Math.abs(t.lockX-x)<65&&Math.abs(t.lockY-y)<64
+ const blocked=hit&&ward>0
+ const end=blocked?{x:x-t.dir*wardRadius(),y:y-95}:{x:t.lockX,y:t.lockY-(t.stone?0:90)}
  arcShot(m,end);sound('boltSnap',1.38)
+ burst(end.x,end.y,cyan,24)
  if(blocked){ripple=.24;sound('spark');burst(end.x,end.y,white,35)}
  else if(hit)wound(75)
  t.state='crank';t.turn=0;t.kick=1;t.a=0
@@ -187,13 +196,15 @@ function casaArt(){
   rect(0,0,1200,560,grad(0,180,'#b77257','#462d36','#21182b'))
   rect(0,0,1200,7,'#ffc892')
  })
- for(const u of [11750,12200,13250,14162,15140,16070,17020])casaLamp(u,casaFloor(u))
+ for(const u of [12200,13250,14162,15140,16070,17020])casaLamp(u,casaFloor(u))
  rect(12200,382,5820,500,grad(382,530,'#a2604e','#452637','#181831'))
  for(let j=0;j<4;j++)for(let k=0;k<49;k++)rect(12200+k*120+(j%2)*60,382+j*30,117,27,'#ffac7030')
  rect(12200,382,5820,5,'#ffd491')
  if(cam<11900)mineArch()
  if(cam+1440>17000&&cam<19300)fallsArt()
  if(cam+1440>18800)upperVillage()
+ for(const [l,r,h] of cartCover)if(l<cam+1440&&r>cam)at((l+r)/2,h,paletasCart)
+ drawStrikeWarning()
 }
 function fallsArt(){
  at(18400,0,()=>{
@@ -214,11 +225,6 @@ function fallsArt(){
     })
    }
   })
-  for(let i=0;i<16;i++){
-   rect(-400+i*50,-361,4,92,'#685867')
-   path('M'+(-400+i*50)+' -360l50 90m0 -90l-50 90',null,'#a59583',2)
-  }
-  rect(-402,-273,803,19,'#422941');rect(-402,-362,804,7,'#e7ab78')
   for(let i=0;i<5;i++){
    let u=i%2?420:-620,b=339-i*290
    at(u,b,()=>{
@@ -283,15 +289,21 @@ function mineArch(){
    path('M-66 -47L2 -74L68 -33L64 45L-16 68L-67 39Z',['#493338','#59403a','#392831'][(k+2*j)%3],ink,3)
    path('M-64 -45L2 -72L65 -33L8 -50Z','#997055')
   })
-  for(let u of [25,309,610]){
-   rect(u-21,-441,42,441,ink);rect(u-16,-435,32,435,'#754731')
-   path('M'+u+' -322l88 -93',null,'#583727',18)
-  }
-  rect(-3,-464,680,53,'#764632');rect(-3,-421,680,10,'#321f27')
-  for(let u of [178,460]){
-   rect(u,-414,4,68,ink);halo(u,-328,146,'#ffa442aa')
-   rect(u-16,-350,34,52,ink);rect(u-11,-344,24,38,'#fff1ab')
-  }
+  // Meet the last flat timber at world y 120. Only the framing follows the slope.
+  for(const u of [24,302,580])at(u,0,()=>{
+   rect(-24,-490,48,490,ink);rect(-19,-490,36,490,'#694230')
+   rect(-18,-480,6,478,'#a06a45');rect(7,-453,4,340,'#432626')
+   for(const side of [-1,1])if(u+side*100>0&&u+side*100<580)at(0,0,()=>{
+    c.scale(side,1)
+    path('M14 -358L119 -478H76L12 -410Z','#503226',ink,5)
+   })
+  })
+  rect(0,-522,600,56,ink);rect(0,-516,600,43,'#72462f');rect(0,-482,600,7,'#381f20')
+  for(let u=24;u<580;u+=69)dot(u,-495,4,ink)
+  for(const u of [163,441])at(u,-379,()=>{
+   c.transform(1,260/1200,0,1,0,0)
+   mineLantern(0,0,u)
+  })
   path('M568 -722H846V-284H801Q792 -390 662 -390V0H568Z','#ac7658',ink,6)
   path('M596 0V-414Q780 -460 807 -270',null,'#edbb88',27)
   rect(782,-285,60,285,'#cb895e');rect(790,-277,14,271,'#ffd293')
@@ -465,12 +477,44 @@ function bartSkull(){
  })
  path('M111 -272Q149 -318 205 -265Q245 -147 182 -39Q158 -21 151 -84Z',ivory,ink,7)
  path('M186 -251Q225 -188 182 -57L169 -126Z','#737867')
- path('M-526 -399V-517H-265M-330 -408V-513',null,ink,7)
- at(-419,-376,()=>{
-  c.rotate(-.065)
-  rect(-141,-38,282,81,ink);rect(-135,-32,270,69,'#723623')
-  label("BLACK BART’S",-1,-4,28,'#ffdea1','center');label('CAVE   →',0,27,25,'#ffdea1','center')
- })
  rect(-278,0,850,223,grad(0,154,'#6c2921','#170e18'))
  halo(-73,0,124,'#ff4c204f')
+}
+
+function atSkull(){return !jail.inCave&&ground&&x>=22980&&y===crest}
+
+function drawStrikeWarning(){
+ const t=jail.elite
+ if(!t?.alert||t.h<=0||t.state!=='aim'||t.next>.58)return
+ at(t.lockX,t.lockY,()=>{
+  const p=1-t.next/.58
+  halo(0,-6,90+65*p,'#56bbffcc')
+  rect(-65,-4,130,7,white)
+  for(let i=0;i<8;i++){
+   const u=(i-3.5)*21,b=(time*4+i*.41)%1
+   arcLine(u,0,u+Math.sin(i*17)*19,-8-b*(30+58*p),5,i)
+   dot(u,0,3+2*p,white)
+  }
+ })
+}
+
+const cartCover=[12680,14040,15420,16600,19590,20710,21810].map(u=>[u-84,u+84,(u<18800?382:crest)-143])
+function paletasCart(){
+ const teal='#168985',cream='#fff1bb',coral='#ec5150'
+ ellipse(0,141,96,8,'#140d2099')
+ for(const d of [-1,1])at(d*54,119,()=>{
+  dot(0,0,24,ink);dot(0,0,17,cream);dot(0,0,12,teal);dot(0,0,5,ink)
+ })
+ path('M-79 18H-105V42',null,ink,9)
+ rect(-81,7,162,103,ink);rect(-76,11,152,93,teal)
+ rect(-76,21,152,70,cream)
+ for(let i=-2;i<=2;i++)at(i*30,36,()=>{
+  c.rotate(i*.18)
+  rect(-2,12,5,13,'#9c5834')
+  path('M-9 15V-4Q0 -19 9 -4V15Z',[coral,teal,'#ffa738',coral,teal][i+2],ink,2)
+  rect(-5,-4,3,11,white)
+ })
+ label('PALETAS',0,84,24,'#94273b','center')
+ rect(-84,0,168,14,ink);rect(-80,3,160,7,'#9de4d8')
+ rect(-3,3,6,8,ink)
 }
