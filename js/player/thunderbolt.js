@@ -175,9 +175,9 @@ function crankPose(turn,duration,skin,light){
  for(let i=-1;i<=1;i++)rect(hx-5,hy+4*i,10,2,light)
 }
 function skeleton(t){
- const age=t.bones,reptile=t.kind==='enforcer'||t.kind==='royal'||t.kind==='scientist'||t.executioner
+ const age=t.bones,reptile=t.kind==='worker'||t.kind==='enforcer'||t.kind==='royal'||t.kind==='scientist'||t.executioner
  const fall=clamp((age-.95)/.65,0,1)
- if(age<.38&&Math.floor(age*23)%2)return false
+
  at(t.x,t.base||642,()=>{
   c.scale(t.dir,1)
   const col=age<.4?'#edffff':age<1?'#b39a81':'#847c78'

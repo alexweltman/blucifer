@@ -17,6 +17,7 @@ function tube(u,broken=false){
  })
 }
 function lowPassage(){
+ if(inCasa()&&jail.inCave&&!jail.lower&&Math.abs(x-squeezeX)<135)return true
  return route==='below'&&(room===1||room===0&&opening===1&&x>naveWidth-118||room===2&&visited[1]&&x<118)
 }
 function crawlPose(){

@@ -27,7 +27,7 @@ function holdLine(dt){
   const foe=targets.find(t=>t.h>0&&t.x>g.x&&t.x<g.x+1150&&t.kind!=='drone')
   g.alert=!!foe
   if(foe&&g.next<=0){
-   foeShot(g,0,1300,{x:g.x+110,y:g.crouched?531:516,friendly:true,enemy:false})
+   foeShot(g,0,1300,{friendly:true,enemy:false})
    g.flash=.08;g.next=++g.burst%3?.14:1.1
    if(Math.abs(g.x-cam-720)<820)sound(1,.58)
   }
@@ -41,7 +41,7 @@ function engageGuard(t,dt){
  if(!g.exposure)return true
  t.dir=-1;t.a=0;t.alert=true
  if((t.next-=dt)<=0){
-  foeShot(t,Math.PI,880,{x:t.x-108,y:516,guardVolley:true,liveRound:joinedFight})
+  foeShot(t,Math.PI,880,{guardVolley:true,liveRound:joinedFight})
   if(t.x>cam-120&&t.x<cam+1600)sound(1,.58)
   t.flash=.08;t.next=++t.burst%3?.13:.55
  }

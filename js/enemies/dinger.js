@@ -174,7 +174,7 @@ function drawClone(t){
 function dodge(){
  if(route!=='below'||room<10||targets[0]?.action==='approach'||dodgeTime||rollCooldown||!ground||knockdown||punchTime||throwCD||ray)return
  const t=targets[0]
- rollDir=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))||Math.sign(t.x-x)||1
+ rollDir=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))||(room===11?aim()[0]:Math.sign(t.x-x))||1
  dodgeTime=.5;rollCooldown=2;jump=0;reload=0
  burst(x,y,cyan,8);sound('thump',.4)
 }

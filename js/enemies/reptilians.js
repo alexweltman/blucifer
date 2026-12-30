@@ -89,8 +89,8 @@ function lizard(t){
   return
  }
  at(0,0,()=>{
-  c.rotate(back?1.1:t.a-t.kick*.18);c.translate(-8*t.kick,0)
-  if(t.h>0)at(40,6,()=>{gun(enemyWeapon(t));if(t.flash){c.shadowBlur=24;c.shadowColor=trim;dot(lab||t.kind==="worker"?46:78,-13,15,trim)}})
+  c.rotate(back?1.1:t.a+t.kick*.07);c.translate(-8*t.kick,0)
+  if(t.h>0)at(40,6,()=>enemyGun(t))
   path('M-21 -8L-8 17L36 12',null,ink,22);path('M-21 -8L-8 17L36 12',null,suit,15);dot(37,11,9,'#7d9c51')
  })
  if(t.barrier>0){

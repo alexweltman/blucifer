@@ -4,6 +4,8 @@ const cover=coverParts()
  if(prayer)return
  if(route==='below'&&room>=8){
   if(room===11){
+   if(railScene()){time+=dt;transferTick(dt);return}
+   if(jail.climbing){time+=dt;climbShaft(dt);return}
    if(thunderTick(dt))return
    if(jail.fade){jail.fade=Math.max(0,jail.fade-dt*.62);time+=dt;return}
    if(jailDialogue()){jail.call+=dt;time+=dt;return}
@@ -57,7 +59,8 @@ if(throwCD>followThrough&&throwCD-dt<=followThrough)launch();throwCD=Math.max(0,
 if(route!=='stairs'){
 let move=+(!!(keys.KeyD||keys.ArrowRight))-+(!!(keys.KeyA||keys.ArrowLeft))
 if(route==='station'&&elapsed<.41&&!move&&!duck)move=.62
-if(dodgeTime)v=rollDir*700
+const glide=dodgeTime&&inCasa()&&jail.wisdom
+if(dodgeTime)v=rollDir*(glide?900:700)
 else if(knockdown>0)v=knockDir*(room===10?1120:320)*Math.max(0,(knockdown-.4)/.32)
 else v+=clamp(move*(lowPassage()?205:duck?150:thunder.hold!=null?155:355)-v,-dt*3300,dt*3300)
 if(jump>0&&ground&&!dodgeTime){
@@ -67,6 +70,8 @@ if(route==='below'&&room===7){
  if(x>=plazaEnd&&x<platformStart)v=0
  else if(x>=platformStart)v=Math.max(v,(platformStart-x)/dt)
 }
+if(inCasa()&&jail.inCave&&x>=railX&&ground&&vy>=0) y=railFloor(x+v*dt)
+if(inCasa()&&jail.dismount)v=355
 if(inCasa()&&jail.entering){v=335;duck=false}
 const enteringDuct=route==='below'&&(!duck||ray||throwCD>0||punchTime>0)&&!lowPassage()
 x=clamp(x+v*dt,route==='below'&&room===10?(targets[0].action==='approach'?-1100:165):route==='below'&&visited[room-1]?-2:28,scene=='tunnel'?(route?(route==='tracks'?holeX-60:route==='station'?landing+platformWidth-40:route==='below'?(room<7&&opening===1?naveWidth+2:naveWidth-(room===10?165:room===7?50:155)):1400):upstairs?(cleared?lengthA:lengthA-36):5720):2850)
@@ -82,10 +87,10 @@ if(route==='below'&&room===7){
  if(doorTime)x=Math.max(x,platformStart+75)
 }
 if(scene=='tunnel'){
- for(let t of targets)if(t.h>0&&!t.base&&!t.boss&&t.kind!=="calf"&&t.kind!=="clone"&&!t.chasing&&!(bagZone()&&t.home<feed)&&y>t.y-46&&y-130<t.y+108&&Math.abs(x-t.x)<70){x=t.x+(x<t.x?-70:70);v=0}
+ for(let t of targets)if(!dodgeTime&&t.h>0&&!t.base&&!t.boss&&t.kind!=="calf"&&t.kind!=="clone"&&!t.chasing&&!(bagZone()&&t.home<feed)&&y>t.y-46&&y-130<t.y+108&&Math.abs(x-t.x)<70){x=t.x+(x<t.x?-70:70);v=0}
 }
 for(const [l,r,h] of cover)if(y>h&&x>l-24&&x<r+24){x=x<(l+r)/2?l-24:r+24;v=0}
-let prev=y;vy+=2440*dt;y+=vy*dt;ground=false
+let prev=y;vy=glide?0:vy+2440*dt;y+=vy*dt;ground=false
 if(route==='below'&&room===10&&targets[0].action==='stun'){
  const boss=targets[0],u=(x-boss.x)*boss.dir
  if(vy>=0&&prev<=393&&y>=393&&u>=-152&&u<=168){
@@ -102,7 +107,7 @@ if(route==='below'&&room===10&&targets[0].action==='approach'&&x>=-15&&x<144&&y>
 if(route==='below'&&room===8)for(const [u,h] of escapes)if(prev<=h&&y>=h&&vy>=0&&Math.abs(x-u)<148){y=h;ground=true}
 for(const [l,r,h] of cover)if(prev<=h&&y>=h&&x>l-24&&x<r+24){y=h;ground=true}
 if(upstairs&&prev<=deck&&y>=deck&&bridges.some(([a,b])=>x>=a&&x<=b)){y=deck;ground=true}
-if(inCasa()){if(prev>crest+4&&x>18740)x=18740;casaLand(prev)}
+if(inCasa()&&!jail.inCave){if(prev>crest+4&&x>18740)x=18740;casaLand(prev)}
 if(y>=footing()||route==='below'&&(room===4&&x>=stairStart||room===8&&x>=13500)&&vy>=0&&y>=footing()-3){y=footing();ground=true}if(ground)vy=0
 const sliding=lowPassage(),cadence=sliding?.68:1,offset=sliding?.5:0
 let phase=Math.floor(walk*cadence/Math.PI+offset);walk+=Math.abs(v)*dt*.033
@@ -166,6 +171,16 @@ if(s.deflected){
  return (s.deflected-=dt)>0&&s.y>0&&s.y<(room===8?bridgeFloor(s.x):642)
 }
 if(s.horn)return hornStep(s,dt)
+if(s.traceBarrel){
+ s.traceBarrel=false
+ const {x:mx,y:my,source:t}=s
+ const n=Math.ceil(Math.hypot(mx-t.x,my-t.y)/8)
+ for(let k=1;k<=n;k++){
+  s.x=t.x+(mx-t.x)*k/n;s.y=t.y+(my-t.y)*k/n
+  if(!s.guardVolley&&deflect(s,dt))return true
+  if(!clearShot(s))return false
+ }
+}
 if(!s.guardVolley&&deflect(s,dt))return true
 if(s.rocket)emitExhaust(s,dt)
 if(s.frag){

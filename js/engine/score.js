@@ -1,5 +1,7 @@
 // Lazy script delivery keeps Web Audio sample-accurate even when opened via file://.
 const levelScore={
+ // Subterranean Anomaly returns on the downbeat before the outro.
+ lab:{period:176*60/126,overlap:.16,volume:.20,intro:true},
  cell:{period:42,overlap:6,volume:.21},
  // Dusty Frontier Chase and Terminal Velocity play from the first sample.
  plaza:{period:208,overlap:2.7,volume:.29,intro:true},
@@ -53,17 +55,20 @@ function stopCue(cue,reset){
 }
 function syncScore(dt){
  if(!audio)return
- const terminal=(upstairs&&!lifting)||['stairs','station','ride','stop','tracks'].includes(route)
+ const facility=route==='below'
+ const lab=facility&&room>=3&&room<=5
+ const terminal=(facility&&room===6)||(upstairs&&!lifting)||['stairs','station','ride','stop','tracks'].includes(route)
  if(scene==='tunnel'&&lifting>0&&!muted)requestCue('terminal')
- const inside=scene==='tunnel'&&(terminal||inCasa())&&!home&&hp>0
+ const inside=scene==='tunnel'&&(terminal||lab||inCasa()&&!atWisdomShrine())&&!home&&hp>0
  const active=inside&&!paused&&!testing&&!muted&&!document.hidden
  // Allow a little over a second at full speed for the ramp crossfade.
  const rampCue=12200-430
- const name=terminal?'terminal':x<rampCue?'cell':jail?.inCave?'cavern':'plaza'
+ const name=lab?'lab':terminal?'terminal':x<rampCue?'cell':jail?.inCave?'cavern':'plaza'
  if(active){
   requestCue(name)
-  if(!terminal&&x>10700&&x<rampCue)requestCue('plaza')
-  if(!terminal&&x>21600)requestCue('cavern')
+  if(lab&&room===5)requestCue('terminal')
+  if(inCasa()&&x>10700&&x<rampCue)requestCue('plaza')
+  if(inCasa()&&x>21600)requestCue('cavern')
  }
  for(const [key,cue] of Object.entries(levelScore)){
   if(!active){stopCue(cue,!inside);continue}
@@ -79,7 +84,7 @@ function syncScore(dt){
   if(!cue.source)continue
   if(!selected&&!levelScore[name].buffer&&!levelScore[name].failed)continue
   const target=selected?(activePA?.28:1):0
-  const speed=activePA?3:terminal?5:name==='cavern'?.85:x>=rampCue&&x<12200?.95:.48
+  const speed=activePA?3:terminal||lab?5:name==='cavern'?.85:x>=rampCue&&x<12200?.95:.48
   cue.level+=clamp(target-cue.level,-dt*speed,dt*speed)
   cue.gain.gain.setTargetAtTime(cue.volume*Math.sin(cue.level*Math.PI/2),audio.currentTime,.035)
   if(!selected&&cue.level===0)stopCue(cue,false)

@@ -78,7 +78,7 @@ function guard(t){
    for(let k of [-10,0])rect(32,k,7,4,cyan)
    return
   }
-  gun(enemyWeapon(t));if(t.launcher)c.translate(48,0);else if(heavy)c.translate(37,0);if(t.flash)path('M39 -12L63 -20L56 -12L70 -7L43 -6Z',white,gold,2)})
+  enemyGun(t)})
  path('M-14 -4L-4 15L35 11',null,ink,21);path('M-14 -4L-4 15L35 11',null,shirt,14)
  rect(28,4,14,14,'#d59c75')
  })

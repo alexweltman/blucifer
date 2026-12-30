@@ -94,7 +94,7 @@ if(s.rocket){drawRocket(s);continue}
   dot(p.x,p.y,1.7,white)
  }
  })
- if(!hud)return
+ if(!hud||railScene())return
  if((bag.length||route==='below'&&room===11&&jail.releaseAge===null)&&!['ride','stop'].includes(route))at(mouse.x,mouse.y,()=>{for(let j=0;j<4;j++){c.rotate(Math.PI/2);rect(-2,5,4,12,ink);rect(-1,6,2,10,white)}dot(0,0,2,red)})
  if(lifting>0)for(let d of [-1,1])at(720,0,()=>{
   c.scale(d,1);let w=720*clamp(Math.min(1.35-lifting,lifting)*2.3,0,1)
@@ -128,7 +128,12 @@ if(s.rocket){drawRocket(s);continue}
   rect(0,0,1440,810,'#080814ba');rect(240,221,960,358,'#0e1021f5')
   for(let z of [222,575])rect(240,z,960,3,'#c99a56')
   c.font='italic 30px Georgia';c.textAlign='center';c.fillStyle=white;c.fillText('The prayers of the Faithful have reached you.',720,294)
-  if(room===8){
+  if(room===11){
+   label('WISDOM OF AZAZEL',720,364,48,gold,'center')
+   label('HEALTH RESTORED',720,405,17,cyan,'center')
+   label('V   /   Roll through enemies and electric fields',720,455,21,white,'center')
+   label('Roll from a ledge to glide across gaps.',720,492,18,white,'center')
+  }else if(room===8){
    label('SHIELD OF BEELZEBUB',720,364,48,gold,'center')
    label('HEALTH RESTORED',720,405,17,cyan,'center')
    label('F or Semicolon   /   Time your shield to parry a charge',720,455,21,white,'center')

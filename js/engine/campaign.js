@@ -1,7 +1,7 @@
 // One campaign per browser origin. Playtest sessions never write to this slot.
 const saveKey='blucifer.campaign.v1'
 let playtest=false,notice='',noticeEnd=0
-const milestones=[1,2,3,4,6,7,8,9,12,13,10,14,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,41,42,43,44,45]
+const milestones=[1,2,3,4,6,7,8,9,12,13,10,14,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,41,42,43,44,45,46,47,48,49,50]
 function readSave(){
  try{
   let s=JSON.parse(localStorage.getItem(saveKey))

@@ -82,7 +82,7 @@ function agentStep(t,dt){
  if(orb)t.push=.45
  let hand=orb?76:0
  let startX=t.x+t.dir*hand,startY=t.y
- foeShot(t,Math.atan2(ty-startY,tx-startX),orb?495:auto?550:445,{x:startX,y:startY,orb,plasma:t.kind==='royal'||t.kind==='scientist',rifle:t.kind==='royal'})
+ foeShot(t,Math.atan2(ty-startY,tx-startX),orb?495:auto?550:445,{...(orb?{x:startX,y:startY}:{}),orb,plasma:t.kind==='royal'||t.kind==='scientist',rifle:t.kind==='royal'})
  const royal=t.kind==='royal'
  t.flash=.095;t.burst=(t.burst+1)%(royal?3:2)
  t.next=orb?1.42:royal?(t.burst?.15:.88):auto?(t.burst?.19:t.kind==='enforcer'?1.24:room===7?2.15:1.44):1.72;if(orb)sound('invoke');else sound(enemyWeapon(t))

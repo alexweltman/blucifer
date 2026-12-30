@@ -69,3 +69,24 @@ if(i==2)rect(22-15*(motion?motion.pump:Math.sin(Math.PI*clamp(cd/.61,0,1))),-9,2
 if(i==3){rect(-9,-29,36,8,ink);rect(0,-22,8,6,ink);rect(24,-31,7,12,ink);rect(29,-29,2,7,cyan)}
 if(i==1)for(let j=0;j<5;j++)rect(27+j*6,-15,3,5,ink)
 }
+
+function enemyMuzzle(t){
+ const reptile=['worker','scientist','enforcer','royal'].includes(t.kind)
+ const along=(reptile?40-8*t.kick:35)+barrelLength[enemyWeapon(t)]
+ const down=(reptile?6:9)+boreY
+ const a=t.a||0
+ // Include torso recoil and gait, or the guard's crouch and hit shear.
+ const dy=(t.crouched?39:0)+along*Math.sin(a)+down*Math.cos(a)
+ const shift=reptile?-6*t.kick:t.stun>0?.17*(dy-108):0
+ return {x:t.x+t.dir*(shift+along*Math.cos(a)-down*Math.sin(a)),
+         y:t.y+dy-(reptile?Math.abs(t.stride||0)*.24:0)}
+}
+function enemyGun(t){
+ const id=enemyWeapon(t)
+ gun(id)
+ if(t.flash)at(barrelLength[id],boreY,()=>{
+  if(id===5||id===6){
+   c.shadowBlur=22;c.shadowColor=cyan;dot(4,0,12,cyan);dot(5,0,7,white)
+  }else path('M0 0L14 -12L10 -4L39 0L11 5L16 13Z',white,gold,3)
+ })
+}

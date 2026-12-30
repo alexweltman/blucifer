@@ -68,7 +68,7 @@ function lastCallArt(){
    const scale=.69+.31*clamp((t-3.35-i*.95)/.9,0,1)
    c.scale(scale,scale);c.translate(-g.x,-642);guard(g)
   })
-  if(g.flash>0)path('M'+(g.x-100)+' 540L16601 558',null,gold,3)
+  if(g.flash>0){const m=enemyMuzzle(g);path('M'+m.x+' '+m.y+'L16601 558',null,gold,3)}
  }
 }
 

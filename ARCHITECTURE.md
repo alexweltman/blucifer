@@ -14,7 +14,7 @@ Open index.html directly or serve this directory unchanged. Keep the relative pa
 
 - **audio/voiceovers/** holds dialogue, narration and announcements. Paths resolve relative to index.html.
 - **audio/sfx/** holds the effect banks and strikes.wav. See js/engine/audio.js for playback.
-- **audio/music/** holds sepulchre.mp3 and four compressed tracks wrapped in scripts. The browser can load those scripts locally without fetching file URLs. js/engine/score.js decodes them on demand and blends loop boundaries.
+- **audio/music/** holds sepulchre.mp3 and five compressed tracks wrapped in scripts. The browser can load those scripts locally without fetching file URLs. js/engine/score.js decodes them on demand and blends loop boundaries.
 
 ### Replacing music
 
@@ -25,7 +25,7 @@ python3 tools/music.py export plaza original.mp3
 python3 tools/music.py import plaza replacement.mp3
 ```
 
-The current cues are cell (prison), plaza (restaurant and waterfall), cavern (cave) and terminal (airport). Terminal uses M4A and the others use MP3. Set period, overlap and volume in js/engine/score.js. The track must cover period plus overlap in seconds, plus 0.25 seconds for cues without intro. Listen through the loop point after replacement.
+The current cues are cell (prison), plaza (restaurant and waterfall), cavern (cave) terminal (airport) and lab (Subterranean Anomaly). Terminal and lab use M4A and the others use MP3. Set period, overlap and volume in js/engine/score.js. The track must cover period plus overlap in seconds, plus 0.25 seconds for cues without intro. Listen through the loop point after replacement.
 
 ## Smoke test
 

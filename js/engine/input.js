@@ -5,7 +5,7 @@ unlock()
 if(home)e.preventDefault()
 if((testing||k==='KeyC'||localBuild&&k==='Backquote')&&testKey(e))return
 if(campaignKey(k))return
-if((capturing()||executing()||jailDialogue()||inLastCall())&&!["KeyM","KeyP","Escape"].includes(k))return
+if((capturing()||railScene()||executing()||jailDialogue()||inLastCall())&&!["KeyM","KeyP","Escape"].includes(k))return
 if(route==='below'&&room>=8&&(k==='KeyF'||k==='Semicolon')){
  e.preventDefault()
  if(gift&&!paused&&!prayer&&!cool&&shields&&hp>0){ward=shieldDuration;cool=--shields?.8:8;sound('wardSnap',1.17)}
@@ -43,7 +43,8 @@ if(alternate){e.preventDefault();k=alternate}
 if(route==='stop'){if(k==='KeyE'&&elapsed>=1&&!tramWalk)tramWalk=.001;return}
 
 if(route==='below'&&exitTimer){if(exitTimer>5.1&&(e.code==='Enter'||e.code==='NumpadEnter'))cityStart(25,true);return}
-// Dodge is reserved for the future Wisdom upgrade.
+if(inCasa()&&jail.inCave&&(jail.climbing||(['KeyW','ArrowUp'].includes(k)&&startClimb())))return
+if(k==='KeyV'&&inCasa()&&jail.wisdom&&!paused&&hp>0&&thunder.hold==null){dodge();return}
 if(dodgeTime)return
 if(route==='below'&&k==='KeyE'){labInteract();return}
 if(lowPassage()&&['KeyG','Space','ShiftLeft','ShiftRight','KeyW','ArrowUp'].includes(k))return
@@ -71,7 +72,7 @@ function pointer(e){let b=canvas.getBoundingClientRect();mouse.x=(e.clientX-b.le
 onmousemove=e=>{pointer(e);if(!testing&&home&&menuAt()>=0)choice=menuAt();if(testing&&checkpointAt()>=0)selection=checkpointAt()}
 canvas.onmousedown=e=>{unlock();pointer(e);if(!testing&&home){if(!e.button)selectGame(menuAt());return}if(testing){let i=checkpointAt();if(i>=0&&!e.button)startTest(testOrder[i]);return}
 if(scene==='oracle'&&storyWaiting&&!home){playStory();return}
-if(capturing()||executing()||jailDialogue()||inLastCall()||prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else{
+if(capturing()||railScene()||executing()||jailDialogue()||inLastCall()||prayer||scene=='oracle'||scene=='bolt')return;pointer(e);if(!e.button){if(paused)paused=false;else{
  if(reload&&bag[slot]===2&&mag[2]&&cd<=0&&!throwCD&&!punchTime&&!ray&&!lowPassage()){reload=0;stopReloadFX()}
  boltPress();fire=true
 }}}

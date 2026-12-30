@@ -5,7 +5,7 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("action", choices=["import", "export"])
-parser.add_argument("cue", choices=["cell", "plaza", "cavern", "terminal"])
+parser.add_argument("cue", choices=["cell", "plaza", "cavern", "terminal", "lab"])
 parser.add_argument("file", type=Path)
 args = parser.parse_args()
 script = Path(__file__).resolve().parents[1] / "audio/music" / (args.cue + ".js")

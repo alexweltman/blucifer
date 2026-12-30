@@ -60,18 +60,21 @@ function jailWalk(dt){
   if(crate.frags&&Math.abs(x-crate.x)<60&&Math.abs(y-crate.base)<62)collectFrags(crate)
  }
  mineWalk(dt)
- if(x>10000)casaWalk(dt)
+ if(x>10000&&(!jail.inCave||x<23500))casaWalk(dt)
+ if(jail.inCave)caveWalk(dt)
  if(!jail.inCave)x=Math.min(x,23145)
  else if(jail.entering){
   if(x>=23260)jail.entering=false
  }else if(x<22980)jail.inCave=false
  cam=clamp(x-510,0,mineGate-1440+(naveWidth-mineGate)*jail.shutter)
+ if(jail.inCave&&jail.lower)cam=Math.min(cam,shrineX-750)
 }
 function jailDialogue(){
  return route==='below'&&room===11&&jail.call>=0&&jail.call<6.922
 }
 function jailUI(){
  thunderUI()
+ if(jail.inCave)caveUI()
  if(atSkull())panel(720,669,400,'[E]   Enter cave',gold)
  if(!bag.length&&nearby())panel(720,669,370,'[E]   Take handgun',gold)
  else if(!jail.shutter&&x>mineGate-245)panel(720,669,390,'[E]   Raise the gate',gold)
@@ -85,12 +88,12 @@ function halo(u,b,r,color){
  g.addColorStop(0,color);g.addColorStop(1,'transparent')
  rect(u-r,b-r,2*r,2*r,g)
 }
-function detainee(j,player,running=false){
- const id=player?4+j:j,call=id===5&&jailDialogue()
+function detainee(j,player,running=false,escort=null){
+ const id=player?4+j%3:j,call=id===5&&jailDialogue()
  const skin=['#b67753','#85503b','#efb382','#d4a07a','#9e5a39','#75412e','#d79260'][id]
  const hair=['#312133','#211d28','#a64529','#cad0cb','#251b25','#241d2a','#532e24'][id]
  const cloth=player?'#f05a20':['#52668a','#353951','#8c374f','#3d4959'][j]
- const pant=player?'#dddfe8':'#23293d',woman=id===0||id===2,sit=id===1||id===6
+ const pant=player?'#dddfe8':'#23293d',woman=id===0||id===2,sit=escort===null&&(id===1||id===6)
  const phase=time*(1.65+.09*id)+id*2.7,b=Math.sin(phase),look=Math.sin(phase*.47)
  const hip=sit?-49:-82,spread=[17,35,12,20,29,31,45][id]
  function limb(d,color,w){
@@ -101,10 +104,11 @@ function detainee(j,player,running=false){
  if(sit){rect(-69,-52,138,12,'#82604a');rect(-63,-40,9,40,ink);rect(55,-40,9,40,ink)}
  for(const d of [-1,1]){
   const stride=Math.sin(time*17)*d
-  const foot=running?stride*45: d*spread,knee=running?foot*.7+17:foot*(sit?1.35:.72)
-  const lift=running?Math.max(0,-d*Math.cos(time*17))*27:0
+  const marching=escort!==null
+  const foot=marching?d*(15+21*Math.sin(escort)):running?stride*45: d*spread,knee=running?foot*.7+17:foot*(sit?1.35:.72)
+  const lift=marching&&escort===0?0:marching?Math.max(0,d*Math.cos(escort))*15:running?Math.max(0,-d*Math.cos(time*17))*27:0
   limb('M'+d*12+' '+hip+'L'+knee+' '+((sit?-56:-49)-lift*.6)+'L'+foot+' '+(-12-lift),pant,player?24:18)
-  if(player)limb('M'+knee+' -43L'+foot+' -14','#172c51',17)
+  if(player)limb('M'+knee+' '+(-43-lift*.6)+'L'+foot+' '+(-14-lift),'#172c51',17)
   at(foot,-3-lift,()=>{
    c.scale(d,1);path('M-10 0V-13H9L25 -6V0Z',ink)
    rect(-8,-3,31,3,player?white:'#6c6470')
@@ -120,7 +124,7 @@ function detainee(j,player,running=false){
   path('M-19 -79L0 -65L19 -79M-35 -8H35',null,'#132749',6)
   path('M-39 -62L-25 -44L-29 -13L-35 -22ZM38 -55L24 -20L34 -29Z','#bc3516')
   label('DENVER',0,-48,12,white,'center')
-  label(['14','82','77'][j],0,-14,36,white,'center')
+  label(escort!==null?['68','33','87','72'][j]:['14','82','77'][j],0,-14,36,white,'center')
  }else{
   path('M-32 -55L-27 -68L-9 -73H9L27 -68L32 -55L23 -24L31 13H-31L-23 -24Z',cloth,ink,4)
   path('M-14 -71L0 -27L14 -71Z','#efe4d5')
@@ -130,7 +134,7 @@ function detainee(j,player,running=false){
  }
  at(0,player?-95:-91,()=>{
   c.rotate((sit?.22:id===3?-.13:0)+look*.1)
-  c.scale(running?1:id===2||id===3||id===5||id===6?-1:1,1)
+  c.scale(escort!==null?-1:running?1:id===2||id===3||id===5||id===6?-1:1,1)
   path('M-19 -16L-9 -25L14 -22L21 -10L20 0L26 6L20 8L17 21L4 24L-16 13Z',skin,ink,3)
   path('M-18 -8L-3 -13L-7 6L3 22L-16 13Z','#33162c44')
   if(id===4||id===6||id===1)path('M-16 -3L-3 9L14 12L20 8L17 23L4 27L-14 15Z',hair)
@@ -155,6 +159,7 @@ function detainee(j,player,running=false){
   call?[[-73,-56,-104,-79+b*12],[64,-41,68,-88+9*b]]:[[-55,-24,-20,-8],[58,-41,52,-73+b*5]],
   [[-59,-4,-27,12],[55,-5,17,10+4*b]]
  ]
+ if(escort!==null)poses[id]=[[-61,-33,-8,-14],[55,-32,8,-14]]
  if(running)poses[id]=[-1,1].map(d=>{
   const swing=-d*Math.sin(time*17)
   return [34*swing-6,-20-10*swing,48*swing+19,-33-34*swing]
@@ -248,7 +253,8 @@ function jailArt(){
   }
  }
  if(cam<11000&&cam+1440>mineGate)clipArea(mineGate,11000,mineArt)
- if(cam+1440>11000)casaArt()
+ if(cam+1440>11000&&cam<23600)casaArt()
+ if(cam+1440>23500)caveArt()
  if(Math.abs(cam+720-mineGate)<810)at(mineGate,0,()=>{
   rect(-46,0,92,321,ink)
   at(-30,302-jail.shutter*350,()=>{

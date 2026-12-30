@@ -1,6 +1,10 @@
 function drawHero(){
+ if(inCasa()&&jail.climbing)return ladderPose()
  if(dodgeTime){
   const p=1-2*dodgeTime,wasDucking=duck
+  if(inCasa()&&jail.wisdom){
+   for(let j=0;j<12;j++)halo(x-j*rollDir*11,y-55+20*Math.sin(j+time*19),64-j*3,'#38dbff59')
+  }
   duck=true
   at(x,y-60,()=>{c.rotate(rollDir*p*2*Math.PI);c.translate(-x,60-y);hero()})
   duck=wasDucking

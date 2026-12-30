@@ -127,7 +127,7 @@ function watch(t,dt){
  t.a=Math.atan2(y-108-t.y,Math.abs(dx))
  if((t.stun&&t.kind!=='swat')|| (t.next-=dt)>0)return
  let u=t.dir*Math.cos(t.a),v=Math.sin(t.a)
- shots.push({x:t.x+u*42,y:t.y+v*42,u:u*590,v:v*590,enemy:true})
+ foeShot(t,Math.atan2(v,u),590)
  if(t.kind==='swat'){t.burst=(t.burst+1)%3;t.next=t.burst ? .14 : 1.32}
  else t.next=t.kind==='tsa'?1.25:.83
  sound(enemyWeapon(t))

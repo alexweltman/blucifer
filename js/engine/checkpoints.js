@@ -1,6 +1,6 @@
-const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before escalator','Escalator fight','Tram platform','Tram ride','Emergency stop','Track walk','Underground','Firing range','Shield guard','Track ambush','Shrine of Blucifer','Eye of Abaddon','Ventilation shaft','Restricted access','Medical wing','Containment breach','Subject 49','Luggage inspection','A Line station','Conveyor belt','Baggage claim','Union Station','Wynkoop Street','Alley shrine','McGregor Square','Guard checkpoint','Home Plate gates','Sandlot Taproom','Dugout','The diamond','Brewhouse','Hatchery','Juvenile pen','Surgery','Enclosure','Dinger Phase 2','After Dinger','Holding block','Executioner','Mine ramp','Waterfall base','Upper plaza']
+const checkpoints=['Opening','Ancient tomb','First guard','Terminal A','Before escalator','Escalator fight','Tram platform','Tram ride','Emergency stop','Track walk','Underground','Firing range','Shield guard','Track ambush','Shrine of Blucifer','Eye of Abaddon','Ventilation shaft','Restricted access','Medical wing','Containment breach','Subject 49','Luggage inspection','A Line station','Conveyor belt','Baggage claim','Union Station','Wynkoop Street','Alley shrine','McGregor Square','Guard checkpoint','Home Plate gates','Sandlot Taproom','Dugout','The diamond','Brewhouse','Hatchery','Juvenile pen','Surgery','Enclosure','Dinger Phase 2','After Dinger','Holding block','Executioner','Mine ramp','Waterfall base','Upper plaza',"Black Bart’s Cave","Treasure cavern","Spiked chasms","Rail overlook","Station descent"]
 // Sandbox first, then campaign order. Saves and retries use stable IDs.
-const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,39,40,41,42,43,44,45]
+const testOrder=[11,0,1,2,3,4,5,6,7,8,9,12,13,10,14,15,16,17,18,19,20,21,23,24,22,25,26,27,28,29,30,31,34,35,36,37,38,32,33,39,40,41,42,43,44,45,46,47,48,49,50]
 let testing=false,selection=1,testTrack=null
 function startTest(i,retry=false){
  stopOpening()
@@ -17,6 +17,7 @@ function startTest(i,retry=false){
  x=lengthA-92;cam=x-landing;mouse={x:1030,y:486}
  if(i===4)return
  if(i===14){travel('below');x=altar;cam=x-550;if(retry)awaken();return}
+ if(i>=46&&i<=50)return caveStart(i,!retry)
  if(i===43||i===44||i===45)return casaStart(i,!retry)
  if(i===42)return mineCheckpoint(!retry)
  if(i===41)return jailStart(!retry)
@@ -57,7 +58,7 @@ function startTest(i,retry=false){
 }
 function testMenu(){
  rect(0,0,1440,810,'#060918da')
- rect(238,90,964,630,'#11182e');rect(238,90,964,4,gold)
+ rect(238,90,964,674,'#11182e');rect(238,90,964,4,gold)
  label('BLUCIFER   //   PLAYTEST',292,154,19,gold)
  label('Choose a checkpoint',292,207,36);label('Campaign saves disabled',1140,154,17,white,'right')
  testOrder.forEach((id,i)=>{
@@ -67,7 +68,7 @@ function testMenu(){
   label(String(i+1).padStart(2,'0'),a+18,b+25,17,i===selection?ink:'#95add2')
   label(title,a+51,b+25,18,i===selection?ink:white)
  })
- label('Arrows to select    Enter to start    Esc to resume',292,708,18,'#a6b6d2')
+ label('Arrows to select    Enter to start    Esc to resume',292,740,18,'#a6b6d2')
 }
 function checkpointAt(){
  let a=mouse.x-292,b=mouse.y-216

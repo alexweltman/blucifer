@@ -123,6 +123,9 @@ function sound(type,strength=1,sample=type){
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
  osc.connect(g);g.connect(audio.destination);src.start(t);src.stop(t+dur)}
  function hiss(f,d,v,t=0){play(f,230,d,v,t,'noise')}
+ if(type==='drip'){
+  play(720,1760,.093,.038);play(710,1630,.17,.013,.15);return
+ }
  if(type==='organ'){
   const f=strength
   for(let [ratio,gain] of [[1,.058],[2,.031],[3,.016],[.5,.032]]){

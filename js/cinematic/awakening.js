@@ -108,19 +108,27 @@ function gospelTitle(){
 }
 const sepulchre=typeof Audio==='function'?new Audio('audio/music/sepulchre.mp3'):null
 let tombStarting=false
+let shrinePlayback=false
 function syncTombMusic(dt){
  if(!sepulchre)return
  const reveal=scene==='bolt'&&clock>=11
+ const below=scene==='tunnel'&&route==='below'
+ const shrine=below&&(room===0||room===8&&safeCity(x)||room===11&&atWisdomShrine())
+ const passage=below&&room===1&&shrinePlayback
  const inside=scene==='tunnel'&&!route&&(!upstairs||lifting>0)
- if(!reveal&&!inside){
+ if(!reveal&&!inside&&!shrine&&!passage){
+  shrinePlayback=false
   sepulchre.pause()
   if(sepulchre.currentTime)sepulchre.currentTime=0
   return
  }
+ if(shrine&&!shrinePlayback){
+  shrinePlayback=true;sepulchre.currentTime=4.5
+ }
  if(testing||home||paused||document.hidden||hp<=0){sepulchre.pause();return}
  sepulchre.loop=true;sepulchre.muted=muted
  const target=.48*(reveal?riseEase(clock,11,2.6):upstairs?riseEase(lifting,0,.44):1)
- sepulchre.volume=sepulchre.currentTime===0?0:Math.max(0,Math.min(target,sepulchre.volume+dt*.38))
+ sepulchre.volume=shrine?target:passage?.48*clamp(1-x/1250,0,1):sepulchre.currentTime===0?0:Math.max(0,Math.min(target,sepulchre.volume+dt*.38))
  if(sepulchre.paused&&!tombStarting&&!sepulchre.error){
   tombStarting=true
   sepulchre.play().catch(()=>{}).finally(()=>{tombStarting=false})

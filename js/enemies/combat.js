@@ -42,5 +42,7 @@ function wound(amount=10){
  thunder.hold=null;hp=Math.max(0,hp-amount);hurt=.64;burst(x,y-106,red,13);sound('hurt')
 }
 function foeShot(t,angle,speed,opts={}){
- shots.push({x:t.x,y:t.y,u:Math.cos(angle)*speed,v:Math.sin(angle)*speed,enemy:true,team:t.team,source:t,...opts})
+ const gunshot=opts.x==null&&t.kind!=='drone'
+ const muzzle=gunshot?enemyMuzzle(t):{x:t.x,y:t.y}
+ shots.push({...muzzle,u:Math.cos(angle)*speed,v:Math.sin(angle)*speed,enemy:true,team:t.team,source:t,flight:0,traceBarrel:gunshot,...opts})
 }
